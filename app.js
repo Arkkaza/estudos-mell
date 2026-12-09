@@ -5,9 +5,10 @@ import {
   filterQuestions,
   filterStudyQuestions,
   gradeAnswer,
+  prepareRound,
   summarize,
-} from './game.js?v=9';
-import { exams, planExam } from './exams.js?v=9';
+} from './game.js?v=10';
+import { exams, planExam } from './exams.js?v=10';
 import { setProfileControlsLocked } from './performance.js?v=8';
 import { onProfileProgressChange, profileState, recordPerformance } from './profiles.js?v=7';
 
@@ -397,8 +398,8 @@ function renderQuestion() {
   nextQuestion.textContent = questionIndex + 1 === round.length ? 'Ver resultado' : 'Próxima questão';
 }
 
-function beginRound(pool, size, scope) {
-  round = createRound(pool, size);
+function beginRound(questionsInRound, scope) {
+  round = questionsInRound;
   answers = [];
   questionIndex = 0;
   if (omitAnswered.checked) scope.add('Omitindo já respondidas');
@@ -417,7 +418,7 @@ function beginStudyRound(size) {
   if (selectedSubtopics.length > 1) scope.add(`${selectedSubtopics.length} subtemas`);
   if (questionKind.value) scope.add(questionKind.selectedOptions[0].textContent);
   if (questionEducation.value) scope.add(`Nível ${questionEducation.selectedOptions[0].textContent}`);
-  beginRound(candidates, size, scope);
+  beginRound(createRound(candidates, size), scope);
 }
 
 function beginExam() {
@@ -429,7 +430,7 @@ function beginExam() {
     return;
   }
   const scope = new Set([exam.title, exam.notice, examOrigin.selectedOptions[0].textContent]);
-  beginRound(plan.questions, plan.total, scope);
+  beginRound(prepareRound(plan.questions), scope);
 }
 
 setupForm.addEventListener('submit', (event) => {

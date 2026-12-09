@@ -56,18 +56,21 @@ function optionLetter(index) {
   return label;
 }
 
-export function createRound(questions, size, random = Math.random) {
-  const candidates = uniqueQuestions(shuffled(questions, random));
-  if (!Number.isInteger(size) || size < 1 || size > candidates.length) {
-    throw new RangeError('A quantidade precisa estar dentro do total do recorte.');
-  }
-
-  return candidates.slice(0, size).map((question) => {
+export function prepareRound(questions, random = Math.random) {
+  return questions.map((question) => {
     const originalOptions = question.options.map((option, index) => ({ ...option, originalLetter: optionLetter(index) }));
     const order = question.preserveOrder ? originalOptions : shuffled(originalOptions, random);
     const options = order.map((option, index) => ({ ...option, letter: optionLetter(index) }));
     return { ...question, options };
   });
+}
+
+export function createRound(questions, size, random = Math.random) {
+  const candidates = uniqueQuestions(shuffled(questions, random));
+  if (!Number.isInteger(size) || size < 1 || size > candidates.length) {
+    throw new RangeError('A quantidade precisa estar dentro do total do recorte.');
+  }
+  return prepareRound(candidates.slice(0, size), random);
 }
 
 export function gradeAnswer(question, optionId) {

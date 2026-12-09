@@ -1,4 +1,4 @@
-import { questionKey, shuffled } from './game.js?v=9';
+import { questionKey, shuffled } from './game.js?v=10';
 
 function disciplines(...names) {
   return ({ discipline }) => names.includes(discipline);
@@ -77,6 +77,7 @@ export function planExam(exam, questions, origin = '', random) {
     }
     return { name, quota, groups, filled: 0 };
   });
+  // As vagas seguem a ordem das matérias na prova objetiva.
   const slots = subjects.flatMap((subject) => Array.from({ length: subject.quota }, () => ({ subject, key: null })));
   const owners = new Map();
 
