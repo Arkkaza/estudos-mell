@@ -59,6 +59,7 @@ const reviewDialog = byId('answer-review-dialog');
 const integer = new Intl.NumberFormat('pt-BR');
 const percent = new Intl.NumberFormat('pt-BR', { style: 'percent', maximumFractionDigits: 1 });
 const collator = new Intl.Collator('pt-BR');
+const omitAnsweredKey = 'fafipa-juridico.sem-repeticao.v1';
 const topics = new Set();
 const subtopics = new Map();
 let topicChoices = [];
@@ -122,6 +123,14 @@ function filterByHistory(pool, reviewIds) {
   if (!omitAnswered.checked) return pool;
   const answered = profileState().answered;
   return pool.filter(({ id }) => !answered.has(id));
+}
+
+function restoreOmitAnswered() {
+  try {
+    omitAnswered.checked = localStorage.getItem(omitAnsweredKey) === 'true';
+  } catch {
+    // A opção continua funcionando nesta página se o armazenamento estiver bloqueado.
+  }
 }
 
 function updateAnsweredReset() {
@@ -320,7 +329,20 @@ clearFilters.addEventListener('click', () => {
   updateQuestionFilters();
 });
 reviewFilter.addEventListener('change', updateScope);
-omitAnswered.addEventListener('change', updateScope);
+restoreOmitAnswered();
+omitAnswered.addEventListener('change', () => {
+  try {
+    localStorage.setItem(omitAnsweredKey, String(omitAnswered.checked));
+  } catch {
+    // Mantém a escolha para a sessão atual.
+  }
+  updateScope();
+});
+window.addEventListener('storage', (event) => {
+  if (event.key !== omitAnsweredKey && event.key !== null) return;
+  restoreOmitAnswered();
+  updateScope();
+});
 resetAnswered.addEventListener('click', async () => {
   const { active } = profileState();
   if (!window.confirm(`Resetar as questões respondidas do perfil “${active.name}”? Elas voltarão a aparecer nos sorteios e o placar será preservado.`)) return;
