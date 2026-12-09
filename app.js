@@ -8,7 +8,7 @@ import {
   prepareRound,
   summarize,
 } from './game.js?v=10';
-import { exams, planExam } from './exams.js?v=10';
+import { exams, planExam } from './exams.js?v=12';
 import { setProfileControlsLocked } from './performance.js?v=8';
 import { onProfileProgressChange, profileState, recordPerformance, resetProfileProgress } from './profiles.js?v=7';
 
@@ -64,7 +64,6 @@ let questionIndex = 0;
 let answers = [];
 let selectedId = '';
 let activeProfileId = profileState().active.id;
-let examReady = false;
 
 function fillSelect(select, values, placeholder, preserve = false) {
   const previous = select.value;
@@ -204,34 +203,45 @@ function updateQuestionFilters() {
 
 function updateExam() {
   const exam = exams[activity.value];
-  if (exam) {
-    const { ready, total, distribution } = planExam(exam, withoutAnswered(questions), examOrigin.value);
-    examReady = ready;
-    startExam.disabled = !ready;
-    const reference = byId('exam-reference');
-    reference.href = exam.url;
-    reference.textContent = exam.notice;
-    byId('exam-distribution').replaceChildren(...distribution.map(({ name, quota, available, filled }) => {
-      const row = document.createElement('tr');
-      const subject = makeElement('th', '', name);
-      subject.scope = 'row';
-      const count = makeElement('td', '', integer.format(available));
-      if (filled < quota) count.append(makeElement('small', 'exam-shortage', `Faltam ${quota - filled}`));
-      row.append(subject, makeElement('td', '', integer.format(quota)), count);
-      return row;
-    }));
-    byId('exam-status').textContent = ready
-      ? `${total} questões na distribuição do edital.`
-      : `O recorte atual não preenche as ${total} questões do edital. Confira a origem das questões e o Modo Sem Repetição.`;
-    startExam.textContent = `Iniciar simulado de ${total} questões`;
+  const replayStatus = byId('replay-status');
+  if (!exam) {
+    playAgain.disabled = candidateCount === 0;
+    replayStatus.hidden = candidateCount > 0;
+    replayStatus.textContent = 'Não há mais questões disponíveis neste recorte.';
+    return;
   }
-  const canReplay = exam ? examReady : candidateCount > 0;
-  playAgain.disabled = !canReplay;
-  const replayStatus = byId('replay-unavailable');
-  replayStatus.hidden = canReplay;
-  replayStatus.textContent = exam
-    ? 'O recorte atual não preenche todas as matérias do simulado.'
-    : 'Não há mais questões disponíveis neste recorte.';
+
+  const { total, questions: selected, distribution } = planExam(exam, withoutAnswered(questions), examOrigin.value);
+  const count = selected.length;
+  const missing = total - count;
+  startExam.disabled = playAgain.disabled = count === 0;
+
+  const reference = byId('exam-reference');
+  reference.href = exam.url;
+  reference.textContent = exam.notice;
+  byId('exam-distribution').replaceChildren(...distribution.map(({ name, quota, available, filled }) => {
+    const row = document.createElement('tr');
+    const subject = makeElement('th', '', name);
+    subject.scope = 'row';
+    const stock = makeElement('td', '', integer.format(available));
+    const gap = quota - filled;
+    if (gap > 0) stock.append(makeElement('small', 'exam-shortage', gap === 1 ? 'Falta 1' : `Faltam ${gap}`));
+    row.append(subject, makeElement('td', '', integer.format(quota)), stock);
+    return row;
+  }));
+
+  const countLabel = count === 1 ? '1 questão' : `${count} questões`;
+  const shortage = missing === 1 ? 'Falta 1 questão' : `Faltam ${missing} questões`;
+  const summary = count
+    ? `O simulado terá ${count} de ${total} questões do edital.`
+    : 'Nenhuma questão disponível neste recorte.';
+  const notice = missing ? `${summary} ${shortage} para completar o edital.` : summary;
+  byId('exam-status').textContent = notice;
+  startExam.textContent = count ? `Iniciar simulado de ${countLabel}` : 'Iniciar simulado';
+  replayStatus.hidden = missing === 0;
+  replayStatus.textContent = count
+    ? `O próximo simulado terá ${count} de ${total} questões do edital. ${shortage}.`
+    : notice;
 }
 
 function setQuantity(value) {
@@ -439,13 +449,14 @@ function beginStudyRound(size) {
 
 function beginExam() {
   const exam = exams[activity.value];
-  if (!exam || !examReady) return;
+  if (!exam || startExam.disabled) return;
   const plan = planExam(exam, withoutAnswered(questions), examOrigin.value, Math.random);
-  if (!plan.ready) {
+  if (plan.questions.length === 0) {
     updateExam();
     return;
   }
   const scope = new Set([exam.title, exam.notice, examOrigin.selectedOptions[0].textContent]);
+  if (plan.questions.length < plan.total) scope.add(`${plan.questions.length} de ${plan.total} questões do edital`);
   beginRound(prepareRound(plan.questions), scope);
 }
 

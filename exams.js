@@ -104,7 +104,6 @@ export function planExam(exam, questions, origin = '', random) {
   }
   return {
     total: slots.length,
-    ready: selected.length === slots.length,
     questions: selected,
     distribution: subjects.map(({ name, quota, groups, filled }) =>
       ({ name, quota, available: groups.size, filled })),
