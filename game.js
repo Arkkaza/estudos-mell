@@ -13,10 +13,21 @@ export function filterLabels(questions, field) {
   return [...new Set(labels)].sort(collator.compare);
 }
 
+export function filterStudyQuestions(questions, { topics, subtopics }) {
+  return questions.filter(({ topic, subtopic }) =>
+    (topics.size === 0 || topics.has(topic)) &&
+    (!subtopics.has(topic) || subtopics.get(topic).has(subtopic)),
+  );
+}
+
+export function questionKey(question) {
+  return question.repeatGroup ? `group:${question.repeatGroup}` : `id:${question.id}`;
+}
+
 function uniqueQuestions(questions) {
   const seen = new Set();
   return questions.filter((question) => {
-    const key = question.repeatGroup ? `group:${question.repeatGroup}` : `id:${question.id}`;
+    const key = questionKey(question);
     if (seen.has(key)) return false;
 
     seen.add(key);

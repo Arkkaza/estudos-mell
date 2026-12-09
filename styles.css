@@ -113,42 +113,79 @@ button:disabled, select:disabled, input:disabled { cursor: default; }
 
 .filters-panel, .round-panel { padding: clamp(1.15rem, 3vw, 1.8rem); }
 .filters-panel h2, .round-panel h2 { font: 400 clamp(1.55rem, 2.5vw, 1.9rem)/1.12 var(--serif); letter-spacing: -.035em; }
+.activity-panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: .8rem 1.3rem;
+  margin-top: 1rem;
+  padding: .9rem 1.1rem;
+}
+.activity-panel .omit-answered { margin: 0; align-self: end; min-height: 3rem; }
+.filters-heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .6rem; }
+.filters-heading .button { min-height: 2.45rem; padding: .45rem .7rem; font-size: .84rem; }
 .filters-intro p { margin-top: .45rem; color: var(--muted); }
 .filter-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; margin-top: 1.4rem; }
 .discipline-field { grid-column: 1 / -1; }
 .form-field { min-width: 0; }
 .form-field label, .size-settings label { display: block; font-size: .9rem; font-weight: 700; margin-bottom: .42rem; }
-.topic-search {
+.filter-picker {
+  min-width: 0;
+  align-self: start;
+  border: 1px solid #cdd5ca;
+  border-radius: .5rem;
+}
+.filter-picker summary {
+  min-height: 3rem;
+  padding: .72rem .78rem;
+  color: var(--pine);
+  font-weight: 700;
+  cursor: pointer;
+}
+.filter-picker summary span { float: right; color: var(--muted); font-weight: 500; font-size: .9rem; }
+.filter-picker[open] summary { background: var(--mint); }
+.filter-picker-body { padding: .55rem; }
+.filter-search {
   width: 100%;
   min-height: 2.75rem;
-  margin-top: .45rem;
-  padding: .55rem .75rem;
+  padding: .55rem .68rem;
   border: 1px solid #cdd5ca;
   border-radius: .5rem;
   color: var(--ink);
   background: var(--white);
 }
-.topic-search:disabled { background: #f2f3ed; }
-.topic-matches {
-  max-height: 14rem;
+.filter-search:disabled { background: #f2f3ed; }
+.filter-list {
+  max-height: 16rem;
   overflow-y: auto;
   margin-top: .35rem;
-  border: 1px solid var(--line);
-  border-radius: .5rem;
 }
-.topic-match {
-  display: block;
-  width: 100%;
-  padding: .55rem .75rem;
-  border: 0;
-  background: var(--white);
-  color: var(--ink);
-  text-align: left;
+.filter-choice {
+  display: flex;
+  align-items: flex-start;
+  gap: .55rem;
+  padding: .45rem .35rem;
+  border-radius: .3rem;
+  font-size: .88rem;
+  cursor: pointer;
   overflow-wrap: anywhere;
 }
-.topic-match + .topic-match { border-top: 1px solid var(--line); }
-.topic-match:hover, .topic-match:focus-visible { background: var(--mint); outline-offset: -3px; }
-.topic-no-match { padding: .55rem .75rem; color: var(--muted); font-size: .9rem; }
+.filter-choice input { flex: 0 0 auto; margin: .25rem 0 0; accent-color: var(--pine); }
+.filter-choice:hover, .filter-choice:has(input:checked) { background: var(--mint); }
+.filter-choice:focus-within { outline: 2px solid var(--pine); outline-offset: -2px; }
+.filter-group, .filter-empty { padding: .5rem .35rem; color: var(--muted); font-size: .84rem; }
+.filter-group { font-weight: 750; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+.exam-reference, .exam-origin, .exam-status { margin-top: .8rem; }
+.exam-reference, .exam-status { color: var(--muted); font-size: .9rem; }
+.exam-reference a { color: var(--pine); }
+.exam-table { margin-top: .85rem; }
+.exam-table table { width: 100%; border-collapse: collapse; text-align: left; font-size: .87rem; }
+.exam-table th, .exam-table td { padding: .52rem .3rem; border-bottom: 1px solid var(--line); }
+.exam-table tbody th { font-weight: 550; overflow-wrap: anywhere; }
+.exam-table th:not(:first-child), .exam-table td { text-align: center; }
+.exam-shortage { display: block; color: #8f342b; font-weight: 700; }
+#start-exam { width: 100%; margin-top: .9rem; }
+#question-exam-subject:not([hidden]) { color: var(--pine); font-weight: 700; }
 .select-wrap { position: relative; }
 .select-wrap::after {
   content: '';
@@ -439,6 +476,8 @@ progress::-moz-progress-bar { background: var(--pine); border-radius: 9rem; }
   .shell { width: calc(100% - 2rem); }
   .main-shell { padding-block: 1.1rem 1.8rem; }
   .setup-grid { grid-template-columns: 1fr; gap: .85rem; margin-top: .85rem; }
+  .activity-panel { grid-template-columns: 1fr; gap: .35rem; }
+  .activity-panel .omit-answered { min-height: 2.2rem; }
   .hero { min-height: 16.7rem; }
   .hero-content { max-width: 26rem; }
   .hero-description { max-width: 19rem; }

@@ -6,8 +6,8 @@
   <meta name="theme-color" content="#f4f3ed">
   <meta name="description" content="Treino para concursos com questões jurídicas da FAFIPA e correção imediata.">
   <title>FAFIPA Jurídico · Treino para concursos</title>
-  <link rel="stylesheet" href="./styles.css?v=8">
-  <script type="module" src="./app.js?v=8"></script>
+  <link rel="stylesheet" href="./styles.css?v=9">
+  <script type="module" src="./app.js?v=9"></script>
 </head>
 <body>
   <header class="site-header">
@@ -130,11 +130,30 @@
       </div>
 
       <p id="load-status" class="load-status" role="status">Carregando a base de questões…</p>
+      <section class="panel activity-panel" aria-label="Tipo de treino">
+        <div class="form-field">
+          <label for="activity">Tipo de treino</label>
+          <div class="select-wrap">
+            <select id="activity" disabled>
+              <option value="">Estudo por filtros</option>
+              <optgroup label="Simulados por edital">
+                <option value="pgm">Procurador do Município · PGM Curitiba</option>
+                <option value="agente">Agente Administrativo de Curitiba</option>
+              </optgroup>
+            </select>
+          </div>
+        </div>
+        <label class="omit-answered"><input id="omit-answered" type="checkbox"> Omitir questões já respondidas</label>
+      </section>
+
       <form id="setup-form" class="setup-grid">
         <section class="panel filters-panel" aria-labelledby="filters-title">
           <div class="filters-intro">
-            <h2 id="filters-title">Escolha o conteúdo</h2>
-            <p>Estude um ramo inteiro ou refine por tema e subtema.</p>
+            <div class="filters-heading">
+              <h2 id="filters-title">Escolha o conteúdo</h2>
+              <button id="clear-filters" type="button" class="button button-secondary" disabled>Limpar filtros</button>
+            </div>
+            <p>Estude um ramo inteiro ou marque os temas e subtemas desejados.</p>
           </div>
           <div class="filter-fields">
             <div class="form-field">
@@ -165,30 +184,25 @@
                 </select>
               </div>
             </div>
-            <div class="form-field">
-              <label for="topic">Tema</label>
-              <div class="select-wrap">
-                <select id="topic" name="tema" disabled>
-                  <option value="">Todos os temas</option>
-                </select>
+            <details id="topic-picker" class="filter-picker">
+              <summary>Temas <span id="topic-selection">Todos</span></summary>
+              <div class="filter-picker-body">
+                <input id="topic-search" class="filter-search" type="search" aria-label="Buscar tema" aria-controls="topic-list" autocomplete="off" placeholder="Buscar tema" disabled>
+                <div id="topic-list" class="filter-list" role="group" aria-label="Temas"></div>
               </div>
-              <input id="topic-search" class="topic-search" type="search" aria-label="Buscar tema" aria-controls="topic-matches" autocomplete="off" placeholder="Buscar tema" disabled>
-              <div id="topic-matches" class="topic-matches" role="group" aria-label="Temas encontrados" hidden></div>
-            </div>
-            <div class="form-field">
-              <label for="subtopic">Subtema</label>
-              <div class="select-wrap">
-                <select id="subtopic" name="subtema" disabled>
-                  <option value="">Todos os subtemas</option>
-                </select>
+            </details>
+            <details id="subtopic-picker" class="filter-picker">
+              <summary>Subtemas <span id="subtopic-selection">Todos</span></summary>
+              <div class="filter-picker-body">
+                <input id="subtopic-search" class="filter-search" type="search" aria-label="Buscar subtema" aria-controls="subtopic-list" autocomplete="off" placeholder="Buscar subtema" disabled>
+                <div id="subtopic-list" class="filter-list" role="group" aria-label="Subtemas"></div>
               </div>
-            </div>
+            </details>
           </div>
         </section>
 
         <section class="panel round-panel" aria-labelledby="round-title">
           <h2 id="round-title">Sua rodada</h2>
-          <label class="omit-answered"><input id="omit-answered" type="checkbox"> Omitir questões já respondidas</label>
           <div class="availability" role="status" aria-live="polite" aria-atomic="true">
             <strong id="available-count">0</strong>
             <span id="available-label">questões disponíveis</span>
@@ -211,12 +225,40 @@
           <button type="submit" id="start-round" class="button button-primary" disabled>Iniciar rodada</button>
         </section>
       </form>
+
+      <form id="exam-form" class="setup-grid" hidden>
+        <section class="panel filters-panel" aria-labelledby="exam-title">
+          <h2 id="exam-title">Distribuição por matéria</h2>
+          <p class="exam-reference"><a id="exam-reference" target="_blank" rel="noopener"></a> · Prova objetiva</p>
+          <div class="exam-table">
+            <table aria-labelledby="exam-title">
+              <thead><tr><th scope="col">Matéria</th><th scope="col">No edital</th><th scope="col">Disponíveis</th></tr></thead>
+              <tbody id="exam-distribution"></tbody>
+            </table>
+          </div>
+        </section>
+        <section class="panel round-panel" aria-labelledby="exam-round-title">
+          <h2 id="exam-round-title">Seu simulado</h2>
+          <div class="form-field exam-origin">
+            <label for="exam-origin">Origem das questões do simulado</label>
+            <div class="select-wrap">
+              <select id="exam-origin">
+                <option value="">Todas as questões</option>
+                <option value="unpublished">Inéditas</option>
+                <option value="original">Originais</option>
+              </select>
+            </div>
+          </div>
+          <p id="exam-status" class="exam-status" role="status"></p>
+          <button id="start-exam" class="button button-primary" type="submit" disabled>Iniciar simulado</button>
+        </section>
+      </form>
     </div>
 
     <div id="quiz-view" class="study-shell" hidden>
       <div class="study-navbar">
         <button id="quiz-back" class="text-button" type="button">Voltar aos filtros</button>
-        <span class="eyebrow study-mode">Modo estudo</span>
+        <span id="quiz-mode" class="eyebrow study-mode">Modo estudo</span>
       </div>
       <section class="progress-panel" aria-label="Andamento da rodada">
         <div class="progress-meta">
@@ -229,6 +271,7 @@
       <article id="question-card" class="panel question-card" aria-labelledby="question-title">
         <div class="question-header">
           <h1 id="question-title" tabindex="-1"></h1>
+          <p id="question-exam-subject" class="question-source" hidden></p>
           <p id="question-source" class="question-source" hidden></p>
         </div>
         <div class="question-body">

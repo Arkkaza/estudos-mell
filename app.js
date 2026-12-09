@@ -3,9 +3,11 @@ import {
   createRound,
   filterLabels,
   filterQuestions,
+  filterStudyQuestions,
   gradeAnswer,
   summarize,
-} from './game.js';
+} from './game.js?v=9';
+import { exams, planExam } from './exams.js?v=9';
 import { setProfileControlsLocked } from './performance.js?v=8';
 import { onProfileProgressChange, profileState, recordPerformance } from './profiles.js?v=7';
 
@@ -14,13 +16,18 @@ const setupView = byId('setup-view');
 const quizView = byId('quiz-view');
 const resultView = byId('result-view');
 const setupForm = byId('setup-form');
+const examForm = byId('exam-form');
+const activity = byId('activity');
+const examOrigin = byId('exam-origin');
+const startExam = byId('start-exam');
 const questionKind = byId('question-kind');
 const questionEducation = byId('question-education');
 const discipline = byId('discipline');
-const topic = byId('topic');
 const topicSearch = byId('topic-search');
-const topicMatches = byId('topic-matches');
-const subtopic = byId('subtopic');
+const subtopicSearch = byId('subtopic-search');
+const topicList = byId('topic-list');
+const subtopicList = byId('subtopic-list');
+const clearFilters = byId('clear-filters');
 const quantity = byId('round-size');
 const sizeMinus = byId('size-minus');
 const sizePlus = byId('size-plus');
@@ -39,6 +46,11 @@ const confirmAnswer = byId('confirm-answer');
 const nextQuestion = byId('next-question');
 const integer = new Intl.NumberFormat('pt-BR');
 const percent = new Intl.NumberFormat('pt-BR', { style: 'percent', maximumFractionDigits: 1 });
+const collator = new Intl.Collator('pt-BR');
+const topics = new Set();
+const subtopics = new Map();
+let topicChoices = [];
+let subtopicChoices = new Map();
 
 let questions = [];
 let eligibleQuestions = [];
@@ -50,10 +62,7 @@ let questionIndex = 0;
 let answers = [];
 let selectedId = '';
 let activeProfileId = profileState().active.id;
-
-function getFilters() {
-  return { discipline: discipline.value, topic: topic.value, subtopic: subtopic.value };
-}
+let examReady = false;
 
 function fillSelect(select, values, placeholder, preserve = false) {
   const previous = select.value;
@@ -77,57 +86,105 @@ function refreshQuantityButtons() {
 }
 
 function updateScope() {
-  const scoped = filterQuestions(eligibleQuestions, getFilters());
-  const answered = profileState().answered;
-  candidates = omitAnswered.checked ? scoped.filter(({ id }) => !answered.has(id)) : scoped;
+  const scoped = filterQuestions(eligibleQuestions, { discipline: discipline.value });
+  candidates = withoutAnswered(filterStudyQuestions(scoped, { topics, subtopics }));
   candidateCount = availableCount(candidates);
-  playAgain.disabled = candidateCount === 0;
-  byId('replay-unavailable').hidden = candidateCount !== 0;
   byId('available-count').textContent = integer.format(candidateCount);
   byId('available-label').textContent = candidateCount === 1 ? 'questão disponível' : 'questões disponíveis';
   quantity.max = String(candidateCount);
   quantity.disabled = candidateCount === 0;
   quantity.value = String(Math.min(preferredQuantity, candidateCount));
   refreshQuantityButtons();
+  updateExam();
 }
 
-function updateSubtopics(preserve = false) {
-  const scoped = filterQuestions(eligibleQuestions, { discipline: discipline.value, topic: topic.value });
-  fillSelect(subtopic, topic.value ? filterLabels(scoped, 'subtopic') : [], 'Todos os subtemas', preserve);
-  updateScope();
+function withoutAnswered(pool) {
+  if (!omitAnswered.checked) return pool;
+  const answered = profileState().answered;
+  return pool.filter(({ id }) => !answered.has(id));
 }
 
-function updateTopics(preserve = false) {
-  const scoped = filterQuestions(eligibleQuestions, { discipline: discipline.value });
-  fillSelect(topic, filterLabels(scoped, 'topic'), 'Todos os temas', preserve);
-  topicSearch.disabled = topic.disabled;
-  topicSearch.value = '';
-  renderTopicMatches();
-  updateSubtopics(preserve);
+function updateFilterSummaries() {
+  const subtopicCount = [...subtopics.values()].reduce((count, values) => count + values.size, 0);
+  byId('topic-selection').textContent = topics.size ? integer.format(topics.size) : 'Todos';
+  byId('subtopic-selection').textContent = subtopicCount ? integer.format(subtopicCount) : 'Todos';
 }
 
 function normalizeSearch(value) {
   return value.normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase('pt-BR');
 }
 
-function renderTopicMatches() {
-  const terms = normalizeSearch(topicSearch.value).trim().split(/\s+/).filter(Boolean);
-  topicMatches.hidden = terms.length === 0;
-  topicMatches.replaceChildren();
-  if (!terms.length) return;
-  const matches = [...topic.options].filter(({ value, text }) =>
-    value && terms.every((term) => normalizeSearch(text).includes(term)),
-  );
-  if (!matches.length) {
-    topicMatches.append(makeElement('p', 'topic-no-match', 'Nenhum tema encontrado.'));
-    return;
+function filterMatch(search) {
+  const terms = normalizeSearch(search.value).trim().split(/\s+/).filter(Boolean);
+  return (value) => {
+    const normalized = normalizeSearch(value);
+    return terms.every((term) => normalized.includes(term));
+  };
+}
+
+function makeCheck(value, checked, parentTopic) {
+  const label = makeElement('label', 'filter-choice');
+  const input = document.createElement('input');
+  input.type = 'checkbox';
+  input.value = value;
+  input.checked = checked;
+  if (parentTopic) input.dataset.topic = parentTopic;
+  label.append(input, makeElement('span', '', value));
+  return label;
+}
+
+function renderTopics() {
+  const matches = topicChoices.filter(filterMatch(topicSearch));
+  topicList.replaceChildren(...matches.map((value) => makeCheck(value, topics.has(value))));
+  if (!matches.length) topicList.append(makeElement('p', 'filter-empty', 'Nenhum tema encontrado.'));
+}
+
+function renderSubtopics() {
+  const matches = filterMatch(subtopicSearch);
+  const content = [];
+  for (const [name, values] of subtopicChoices) {
+    const choices = [...values].filter(matches).sort(collator.compare);
+    if (!choices.length) continue;
+    if (subtopicChoices.size > 1) content.push(makeElement('p', 'filter-group', name));
+    content.push(...choices.map((value) => makeCheck(value, subtopics.get(name)?.has(value), name)));
   }
-  topicMatches.append(...matches.map(({ value, text }) => {
-    const option = makeElement('button', 'topic-match', text);
-    option.type = 'button';
-    option.value = value;
-    return option;
-  }));
+  subtopicList.replaceChildren(...content);
+  if (!content.length) {
+    const message = topics.size ? 'Nenhum subtema encontrado.' : 'Marque um tema para ver os subtemas.';
+    subtopicList.append(makeElement('p', 'filter-empty', message));
+  }
+}
+
+function updateSubtopics() {
+  subtopicChoices = new Map([...topics].sort(collator.compare).map((name) => [name, new Set()]));
+  for (const question of filterQuestions(eligibleQuestions, { discipline: discipline.value })) {
+    if (question.subtopic) subtopicChoices.get(question.topic)?.add(question.subtopic);
+  }
+  for (const [name, values] of subtopics) {
+    const available = subtopicChoices.get(name);
+    for (const value of values) {
+      if (!available?.has(value)) values.delete(value);
+    }
+    if (!values.size) subtopics.delete(name);
+  }
+  subtopicSearch.disabled = ![...subtopicChoices.values()].some((values) => values.size);
+  if (subtopicSearch.disabled) subtopicSearch.value = '';
+  renderSubtopics();
+  updateFilterSummaries();
+  updateScope();
+}
+
+function updateTopics(preserve = false) {
+  const scoped = filterQuestions(eligibleQuestions, { discipline: discipline.value });
+  topicChoices = filterLabels(scoped, 'topic');
+  for (const name of topics) {
+    if (!preserve || !topicChoices.includes(name)) topics.delete(name);
+  }
+  topicSearch.disabled = topicChoices.length === 0;
+  topicSearch.value = '';
+  subtopicSearch.value = '';
+  renderTopics();
+  updateSubtopics();
 }
 
 function updateQuestionFilters() {
@@ -139,6 +196,38 @@ function updateQuestionFilters() {
   updateTopics(true);
 }
 
+function updateExam() {
+  const exam = exams[activity.value];
+  if (exam) {
+    const { ready, total, distribution } = planExam(exam, withoutAnswered(questions), examOrigin.value);
+    examReady = ready;
+    startExam.disabled = !ready;
+    const reference = byId('exam-reference');
+    reference.href = exam.url;
+    reference.textContent = exam.notice;
+    byId('exam-distribution').replaceChildren(...distribution.map(({ name, quota, available, filled }) => {
+      const row = document.createElement('tr');
+      const subject = makeElement('th', '', name);
+      subject.scope = 'row';
+      const count = makeElement('td', '', integer.format(available));
+      if (filled < quota) count.append(makeElement('small', 'exam-shortage', `Faltam ${quota - filled}`));
+      row.append(subject, makeElement('td', '', integer.format(quota)), count);
+      return row;
+    }));
+    byId('exam-status').textContent = ready
+      ? `${total} questões na distribuição do edital.`
+      : `O recorte atual não preenche as ${total} questões do edital. Ajuste a origem ou o filtro de questões respondidas.`;
+    startExam.textContent = `Iniciar simulado de ${total} questões`;
+  }
+  const canReplay = exam ? examReady : candidateCount > 0;
+  playAgain.disabled = !canReplay;
+  const replayStatus = byId('replay-unavailable');
+  replayStatus.hidden = canReplay;
+  replayStatus.textContent = exam
+    ? 'O recorte atual não preenche todas as matérias do simulado.'
+    : 'Não há mais questões disponíveis neste recorte.';
+}
+
 function setQuantity(value) {
   quantity.value = String(value);
   preferredQuantity = value;
@@ -148,28 +237,48 @@ function setQuantity(value) {
 questionKind.addEventListener('change', updateQuestionFilters);
 questionEducation.addEventListener('change', updateQuestionFilters);
 discipline.addEventListener('change', () => updateTopics());
-topic.addEventListener('change', () => {
-  topicSearch.value = '';
-  renderTopicMatches();
+topicList.addEventListener('change', ({ target }) => {
+  if (target.checked) topics.add(target.value);
+  else topics.delete(target.value);
   updateSubtopics();
 });
-topicSearch.addEventListener('input', renderTopicMatches);
-topicSearch.addEventListener('keydown', (event) => {
-  if (event.key !== 'Enter' && event.key !== 'ArrowDown') return;
-  const first = topicMatches.querySelector('button');
-  if (event.key === 'Enter' || first) event.preventDefault();
-  if (event.key === 'Enter') first?.click();
-  else first?.focus();
+subtopicList.addEventListener('change', ({ target }) => {
+  const name = target.dataset.topic;
+  const values = subtopics.get(name) ?? new Set();
+  if (target.checked) values.add(target.value);
+  else values.delete(target.value);
+  if (values.size) subtopics.set(name, values);
+  else subtopics.delete(name);
+  updateFilterSummaries();
+  updateScope();
 });
-topicMatches.addEventListener('click', (event) => {
-  const option = event.target.closest('button');
-  if (!option) return;
-  topic.value = option.value;
-  topic.dispatchEvent(new Event('change'));
-  topic.focus();
+for (const [search, list, render] of [
+  [topicSearch, topicList, renderTopics], [subtopicSearch, subtopicList, renderSubtopics],
+]) {
+  search.addEventListener('input', render);
+  search.addEventListener('keydown', (event) => {
+    if (event.key !== 'Enter' && event.key !== 'ArrowDown') return;
+    const first = list.querySelector('input');
+    if (event.key === 'Enter' || first) event.preventDefault();
+    if (event.key === 'Enter') first?.click();
+    else first?.focus();
+  });
+}
+clearFilters.addEventListener('click', () => {
+  questionKind.value = questionEducation.value = discipline.value = '';
+  omitAnswered.checked = false;
+  topics.clear();
+  subtopics.clear();
+  byId('topic-picker').open = byId('subtopic-picker').open = false;
+  updateQuestionFilters();
 });
-subtopic.addEventListener('change', updateScope);
 omitAnswered.addEventListener('change', updateScope);
+activity.addEventListener('change', () => {
+  setupForm.hidden = Boolean(activity.value);
+  examForm.hidden = !activity.value;
+  updateExam();
+});
+examOrigin.addEventListener('change', updateExam);
 onProfileProgressChange(() => {
   const { active } = profileState();
   if (activeProfileId !== active.id && !resultView.hidden) showSetup();
@@ -275,6 +384,7 @@ function renderQuestion() {
   byId('progress-text').textContent = `Questão ${questionIndex + 1} de ${round.length}`;
   roundProgress.max = round.length;
   roundProgress.value = answers.length;
+  setOptionalText(byId('question-exam-subject'), question.examSubject || '');
   setOptionalText(byId('question-source'), sourceLabel);
   setOptionalText(byId('question-support'), compactLineBreaks(question.support || ''));
   byId('question-stem').textContent = compactLineBreaks(question.stem);
@@ -287,22 +397,48 @@ function renderQuestion() {
   nextQuestion.textContent = questionIndex + 1 === round.length ? 'Ver resultado' : 'Próxima questão';
 }
 
-function beginRound(size) {
-  round = createRound(candidates, size);
+function beginRound(pool, size, scope) {
+  round = createRound(pool, size);
   answers = [];
   questionIndex = 0;
-  const scope = new Set([discipline.value || 'Todos os ramos', topic.value, subtopic.value].filter(Boolean));
-  if (questionKind.value) scope.add(questionKind.selectedOptions[0].textContent);
-  if (questionEducation.value) scope.add(`Nível ${questionEducation.selectedOptions[0].textContent}`);
   if (omitAnswered.checked) scope.add('Omitindo já respondidas');
   byId('quiz-scope').textContent = [...scope].join(' › ');
+  byId('quiz-mode').textContent = activity.value ? 'Simulado' : 'Modo estudo';
   renderQuestion();
   showView(quizView, questionTitle);
 }
 
+function beginStudyRound(size) {
+  const scope = new Set([discipline.value || 'Todos os ramos']);
+  if (topics.size === 1) scope.add([...topics][0]);
+  if (topics.size > 1) scope.add(`${topics.size} temas`);
+  const selectedSubtopics = [...subtopics.values()].flatMap((values) => [...values]);
+  if (selectedSubtopics.length === 1) scope.add(selectedSubtopics[0]);
+  if (selectedSubtopics.length > 1) scope.add(`${selectedSubtopics.length} subtemas`);
+  if (questionKind.value) scope.add(questionKind.selectedOptions[0].textContent);
+  if (questionEducation.value) scope.add(`Nível ${questionEducation.selectedOptions[0].textContent}`);
+  beginRound(candidates, size, scope);
+}
+
+function beginExam() {
+  const exam = exams[activity.value];
+  if (!exam || !examReady) return;
+  const plan = planExam(exam, withoutAnswered(questions), examOrigin.value, Math.random);
+  if (!plan.ready) {
+    updateExam();
+    return;
+  }
+  const scope = new Set([exam.title, exam.notice, examOrigin.selectedOptions[0].textContent]);
+  beginRound(plan.questions, plan.total, scope);
+}
+
 setupForm.addEventListener('submit', (event) => {
   event.preventDefault();
-  if (!startRound.disabled) beginRound(quantity.valueAsNumber);
+  if (!startRound.disabled) beginStudyRound(quantity.valueAsNumber);
+});
+examForm.addEventListener('submit', (event) => {
+  event.preventDefault();
+  beginExam();
 });
 
 function selectAnswer(input) {
@@ -387,6 +523,8 @@ confirmAnswer.addEventListener('click', async () => {
 
 function showResult() {
   const result = summarize(answers);
+  byId('result-title').textContent = activity.value ? 'Simulado concluído' : 'Rodada concluída';
+  playAgain.textContent = activity.value ? 'Gerar outro simulado' : 'Jogar outra rodada';
   byId('result-correct').textContent = integer.format(result.correct);
   byId('result-wrong').textContent = integer.format(result.wrong);
   byId('result-percent').textContent = percent.format(result.percentage);
@@ -415,7 +553,8 @@ byId('quiz-back').addEventListener('click', () => {
 });
 byId('change-filters').addEventListener('click', showSetup);
 playAgain.addEventListener('click', () => {
-  if (candidateCount) beginRound(Math.min(round.length, candidateCount));
+  if (activity.value) beginExam();
+  else if (candidateCount) beginStudyRound(Math.min(round.length, candidateCount));
 });
 
 async function loadBank() {
@@ -431,7 +570,7 @@ async function loadBank() {
       kind: question.kind ?? (/^questões inéditas\b/iu.test(question.source?.exam || '') ? 'unpublished' : 'original'),
     }));
     const disciplines = filterLabels(questions, 'discipline');
-    questionKind.disabled = questionEducation.disabled = questions.length === 0;
+    activity.disabled = clearFilters.disabled = questionKind.disabled = questionEducation.disabled = questions.length === 0;
     updateQuestionFilters();
     byId('bank-count').textContent = integer.format(questions.length);
     if (Number.isSafeInteger(bank.catalogCount) && bank.catalogCount >= questions.length) {
