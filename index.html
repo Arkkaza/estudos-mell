@@ -6,8 +6,8 @@
   <meta name="theme-color" content="#f4f3ed">
   <meta name="description" content="Treino para concursos com questões jurídicas da FAFIPA e correção imediata.">
   <title>FAFIPA Jurídico · Treino para concursos</title>
-  <link rel="stylesheet" href="./styles.css?v=9">
-  <script type="module" src="./app.js?v=10"></script>
+  <link rel="stylesheet" href="./styles.css?v=10">
+  <script type="module" src="./app.js?v=11"></script>
 </head>
 <body>
   <header class="site-header">
@@ -21,8 +21,12 @@
     <div class="shell accuracy-bar">
       <div class="accuracy-caption">
         <span>Taxa de acerto</span>
-        <label class="test-mode"><input id="test-mode" type="checkbox" autocomplete="off"> Modo Teste</label>
         <strong id="accuracy-value" aria-live="polite">0%</strong>
+        <div class="session-controls" role="group" aria-label="Modos de treino">
+          <label class="session-mode"><input id="test-mode" type="checkbox" autocomplete="off"> Modo Teste</label>
+          <label class="session-mode"><input id="omit-answered" type="checkbox" autocomplete="off"> Modo Sem Repetição</label>
+          <button id="reset-answered-header" class="button button-secondary session-reset" type="button" disabled>Resetar Questões Respondidas</button>
+        </div>
       </div>
       <div id="accuracy-meter" class="accuracy-track" role="meter" aria-label="Taxa de acerto acumulada" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-valuetext="Sem respostas confirmadas"></div>
       <div class="accuracy-scale" aria-hidden="true"><span>0%</span><span>100%</span></div>
@@ -143,7 +147,6 @@
             </select>
           </div>
         </div>
-        <label class="omit-answered"><input id="omit-answered" type="checkbox"> Omitir questões já respondidas</label>
       </section>
 
       <form id="setup-form" class="setup-grid">

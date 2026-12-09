@@ -10,7 +10,7 @@ import {
 } from './game.js?v=10';
 import { exams, planExam } from './exams.js?v=10';
 import { setProfileControlsLocked } from './performance.js?v=8';
-import { onProfileProgressChange, profileState, recordPerformance } from './profiles.js?v=7';
+import { onProfileProgressChange, profileState, recordPerformance, resetProfileProgress } from './profiles.js?v=7';
 
 const byId = (id) => document.getElementById(id);
 const setupView = byId('setup-view');
@@ -36,6 +36,7 @@ const presets = [...byId('size-presets').querySelectorAll('[data-size]')];
 const startRound = byId('start-round');
 const testMode = byId('test-mode');
 const omitAnswered = byId('omit-answered');
+const resetAnswered = byId('reset-answered-header');
 const playAgain = byId('play-again');
 const questionCard = byId('question-card');
 const questionTitle = byId('question-title');
@@ -103,6 +104,10 @@ function withoutAnswered(pool) {
   if (!omitAnswered.checked) return pool;
   const answered = profileState().answered;
   return pool.filter(({ id }) => !answered.has(id));
+}
+
+function updateAnsweredReset() {
+  resetAnswered.disabled = profileState().answered.size === 0;
 }
 
 function updateFilterSummaries() {
@@ -217,7 +222,7 @@ function updateExam() {
     }));
     byId('exam-status').textContent = ready
       ? `${total} questões na distribuição do edital.`
-      : `O recorte atual não preenche as ${total} questões do edital. Ajuste a origem ou o filtro de questões respondidas.`;
+      : `O recorte atual não preenche as ${total} questões do edital. Confira a origem das questões e o Modo Sem Repetição.`;
     startExam.textContent = `Iniciar simulado de ${total} questões`;
   }
   const canReplay = exam ? examReady : candidateCount > 0;
@@ -267,13 +272,22 @@ for (const [search, list, render] of [
 }
 clearFilters.addEventListener('click', () => {
   questionKind.value = questionEducation.value = discipline.value = '';
-  omitAnswered.checked = false;
   topics.clear();
   subtopics.clear();
   byId('topic-picker').open = byId('subtopic-picker').open = false;
   updateQuestionFilters();
 });
 omitAnswered.addEventListener('change', updateScope);
+resetAnswered.addEventListener('click', async () => {
+  const { active } = profileState();
+  if (!window.confirm(`Resetar as questões respondidas do perfil “${active.name}”? Elas voltarão a aparecer nos sorteios e o placar será preservado.`)) return;
+  resetAnswered.disabled = true;
+  try {
+    await resetProfileProgress({ answered: true });
+  } finally {
+    updateAnsweredReset();
+  }
+});
 activity.addEventListener('change', () => {
   setupForm.hidden = Boolean(activity.value);
   examForm.hidden = !activity.value;
@@ -284,8 +298,10 @@ onProfileProgressChange(() => {
   const { active } = profileState();
   if (activeProfileId !== active.id && !resultView.hidden) showSetup();
   activeProfileId = active.id;
+  updateAnsweredReset();
   updateScope();
 });
+updateAnsweredReset();
 quantity.addEventListener('input', () => {
   const value = quantity.valueAsNumber;
   if (Number.isInteger(value) && value >= 1 && value <= candidateCount) preferredQuantity = value;
@@ -402,7 +418,7 @@ function beginRound(questionsInRound, scope) {
   round = questionsInRound;
   answers = [];
   questionIndex = 0;
-  if (omitAnswered.checked) scope.add('Omitindo já respondidas');
+  if (omitAnswered.checked) scope.add('Modo Sem Repetição');
   byId('quiz-scope').textContent = [...scope].join(' › ');
   byId('quiz-mode').textContent = activity.value ? 'Simulado' : 'Modo estudo';
   renderQuestion();
