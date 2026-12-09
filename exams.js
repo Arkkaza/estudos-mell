@@ -45,6 +45,7 @@ export const exams = {
   pgm: {
     title: 'Procurador do Município · PGM Curitiba',
     notice: 'Edital nº 6/2026',
+    minutes: 300,
     url: 'https://concursos.curitiba.pr.gov.br/documento/00/0/2026/6/302/1/1',
     accepts: ({ education, kind }) => education === 'superior' || (!education && kind === 'original'),
     subjects: [
@@ -58,6 +59,7 @@ export const exams = {
   agente: {
     title: 'Agente Administrativo de Curitiba',
     notice: 'Edital nº 4/2026',
+    minutes: 240,
     url: 'https://concursos.curitiba.pr.gov.br/documento/00/0/2026/4/19/1/1',
     accepts: ({ education }) => education === 'medio',
     subjects: [

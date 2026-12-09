@@ -6,8 +6,8 @@
   <meta name="theme-color" content="#f4f3ed">
   <meta name="description" content="Treino para concursos com questões jurídicas da FAFIPA e correção imediata.">
   <title>FAFIPA Jurídico · Treino para concursos</title>
-  <link rel="stylesheet" href="./styles.css?v=12">
-  <script type="module" src="./app.js?v=14"></script>
+  <link rel="stylesheet" href="./styles.css?v=13">
+  <script type="module" src="./app.js?v=15"></script>
 </head>
 <body>
   <header class="site-header">
@@ -274,6 +274,14 @@
               </select>
             </div>
           </div>
+          <div class="exam-option">
+            <label class="session-mode exam-countdown"><input id="exam-countdown" type="checkbox" autocomplete="off"> Usar cronômetro regressivo</label>
+            <div id="exam-limit-field" class="form-field" hidden>
+              <label for="exam-limit">Tempo limite em minutos</label>
+              <input id="exam-limit" type="number" inputmode="numeric" min="1" step="1" required disabled>
+              <p id="exam-limit-hint" class="performance-context"></p>
+            </div>
+          </div>
           <p id="exam-status" class="exam-status" role="status"></p>
           <button id="start-exam" class="button button-primary" type="submit" disabled>Iniciar simulado</button>
         </section>
@@ -290,7 +298,7 @@
           <p id="quiz-scope"></p>
           <div class="progress-details">
             <p id="progress-text"></p>
-            <p id="quiz-timer" hidden>Tempo decorrido <strong id="quiz-time" role="timer">00:00:00</strong></p>
+            <p id="quiz-timer" hidden><span id="quiz-time-label">Tempo decorrido</span> <strong id="quiz-time" role="timer">00:00:00</strong></p>
           </div>
         </div>
         <progress id="round-progress" value="0" max="1" aria-label="Progresso da rodada"></progress>
@@ -311,6 +319,7 @@
           <legend>Alternativas</legend>
           <div id="option-list" class="option-list"></div>
         </fieldset>
+        <p class="keyboard-hints"><kbd>A–E</kbd> ou <kbd>1–5</kbd> para selecionar · <kbd>Enter</kbd> para confirmar · <kbd>→</kbd> para avançar</p>
         <section id="feedback" class="feedback" aria-live="polite" aria-atomic="true" tabindex="-1" hidden>
           <p id="feedback-status" class="feedback-status"></p>
           <h2 id="feedback-key" class="feedback-key"></h2>
@@ -334,8 +343,8 @@
             <label class="session-mode"><input id="answer-in-doubt" type="checkbox" autocomplete="off"> Respondi na dúvida</label>
             <button id="mark-for-review" class="button button-secondary" type="button" aria-pressed="false">Revisar depois</button>
           </div>
-          <button id="confirm-answer" class="button button-primary" type="button" disabled>Confirmar resposta</button>
-          <button id="next-question" class="button button-secondary" type="button" disabled>Próxima questão</button>
+          <button id="confirm-answer" class="button button-primary" type="button" aria-keyshortcuts="Enter" disabled>Confirmar resposta</button>
+          <button id="next-question" class="button button-secondary" type="button" aria-keyshortcuts="ArrowRight" disabled>Próxima questão</button>
         </div>
       </article>
     </div>
@@ -345,7 +354,10 @@
         <p class="eyebrow result-eyebrow">Resultado</p>
         <h1 id="result-title" tabindex="-1">Rodada concluída</h1>
         <p id="result-total"></p>
-        <p id="result-timer" hidden>Tempo total <strong id="result-time"></strong></p>
+        <div id="result-timer" class="result-timing" hidden>
+          <p>Tempo total <strong id="result-time"></strong></p>
+          <p id="result-average-label">Tempo médio por questão respondida <strong id="result-average"></strong></p>
+        </div>
         <dl class="result-stats">
           <div class="result-stat">
             <dt>Acertos</dt>

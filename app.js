@@ -8,7 +8,7 @@ import {
   prepareRound,
   summarize,
 } from './game.js?v=10';
-import { exams, pgmEssentialExam, planExam } from './exams.js?v=13';
+import { exams, pgmEssentialExam, planExam } from './exams.js?v=15';
 import { setProfileControlsLocked } from './performance.js?v=9';
 import { onProfileProgressChange, profileState, recordPerformance, resetProfileProgress, setReviewMark } from './profiles.js?v=8';
 
@@ -21,6 +21,8 @@ const examForm = byId('exam-form');
 const activity = byId('activity');
 const examOrigin = byId('exam-origin');
 const examFormat = byId('exam-format');
+const examCountdown = byId('exam-countdown');
+const examLimitInput = byId('exam-limit');
 const startExam = byId('start-exam');
 const questionKind = byId('question-kind');
 const questionEducation = byId('question-education');
@@ -73,7 +75,9 @@ let selectedId = '';
 let activeProfileId = profileState().active.id;
 let examStartedAt = null;
 let examElapsed = null;
+let examLimit = null;
 let examInterval;
+const shortcutLetters = 'abcde';
 
 function fillSelect(select, values, placeholder, preserve = false) {
   const previous = select.value;
@@ -323,10 +327,19 @@ activity.addEventListener('change', () => {
   setupForm.hidden = Boolean(activity.value);
   examForm.hidden = !activity.value;
   byId('exam-format-field').hidden = activity.value !== 'pgm';
+  const exam = selectedExam();
+  examLimitInput.value = exam?.minutes ?? '';
+  byId('exam-limit-hint').textContent = exam
+    ? `Padrão do edital: ${exam.minutes} min. Ao zerar, o simulado é encerrado.`
+    : '';
   updateExam();
 });
 examOrigin.addEventListener('change', updateExam);
 examFormat.addEventListener('change', updateExam);
+examCountdown.addEventListener('change', () => {
+  examLimitInput.disabled = !examCountdown.checked;
+  byId('exam-limit-field').hidden = !examCountdown.checked;
+});
 onProfileProgressChange(() => {
   const { active } = profileState();
   if (activeProfileId !== active.id && !resultView.hidden) showSetup();
@@ -366,8 +379,8 @@ function setOptionalText(element, content) {
   element.hidden = !content;
 }
 
-function formatDuration(milliseconds) {
-  const seconds = Math.floor(milliseconds / 1000);
+function formatDuration(milliseconds, rounding = Math.floor) {
+  const seconds = rounding(milliseconds / 1000);
   return [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60]
     .map((part) => String(part).padStart(2, '0'))
     .join(':');
@@ -376,6 +389,35 @@ function formatDuration(milliseconds) {
 function stopExamTimer() {
   window.clearInterval(examInterval);
   examStartedAt = null;
+}
+
+function examTimeElapsed() {
+  return examStartedAt === null ? null : performance.now() - examStartedAt;
+}
+
+function updateExamTimerDisplay(elapsed) {
+  const display = examLimit === null
+    ? formatDuration(elapsed)
+    : formatDuration(Math.max(0, examLimit - elapsed), Math.ceil);
+  if (quizTime.textContent !== display) quizTime.textContent = display;
+}
+
+function finishExamTimer(elapsed) {
+  examElapsed = elapsed;
+  stopExamTimer();
+  updateExamTimerDisplay(elapsed);
+}
+
+function finishExpiredExam(elapsed) {
+  if (elapsed === null || examLimit === null || elapsed < examLimit) return false;
+  finishExamTimer(examLimit);
+  showResult();
+  return true;
+}
+
+function tickExamTimer() {
+  const elapsed = examTimeElapsed();
+  if (elapsed !== null && !finishExpiredExam(elapsed)) updateExamTimerDisplay(elapsed);
 }
 
 function compactLineBreaks(text) {
@@ -430,6 +472,10 @@ function renderOption(option) {
   input.name = 'answer';
   input.value = option.id;
   input.setAttribute('aria-label', `${option.letter}. ${option.text}`);
+  const shortcutIndex = shortcutLetters.indexOf(option.letter.toLowerCase());
+  if (option.letter.length === 1 && shortcutIndex >= 0) {
+    input.setAttribute('aria-keyshortcuts', `${option.letter} ${shortcutIndex + 1}`);
+  }
   const indicator = makeElement('span', 'option-indicator');
   indicator.setAttribute('aria-hidden', 'true');
   label.append(input, makeElement('span', 'option-letter', option.letter), makeElement('span', 'option-text', option.text), indicator);
@@ -479,8 +525,10 @@ function renderQuestion() {
   nextQuestion.textContent = questionIndex + 1 === round.length ? 'Ver resultado' : 'Próxima questão';
 }
 
-function beginRound(questionsInRound, scope, isExam = false) {
+function beginRound(questionsInRound, scope, timing = null) {
+  const isExam = timing !== null;
   examElapsed = null;
+  examLimit = timing?.limit ?? null;
   round = questionsInRound;
   answers = [];
   questionIndex = 0;
@@ -488,15 +536,13 @@ function beginRound(questionsInRound, scope, isExam = false) {
   byId('quiz-scope').textContent = [...scope].join(' › ');
   byId('quiz-mode').textContent = isExam ? 'Simulado' : 'Modo estudo';
   byId('quiz-timer').hidden = !isExam;
-  quizTime.textContent = formatDuration(0);
+  byId('quiz-time-label').textContent = examLimit === null ? 'Tempo decorrido' : 'Tempo restante';
+  updateExamTimerDisplay(0);
   renderQuestion();
   showView(quizView, questionTitle);
   if (isExam) {
     examStartedAt = performance.now();
-    examInterval = window.setInterval(() => {
-      const display = formatDuration(performance.now() - examStartedAt);
-      if (quizTime.textContent !== display) quizTime.textContent = display;
-    }, 250);
+    examInterval = window.setInterval(tickExamTimer, 250);
   }
 }
 
@@ -515,7 +561,7 @@ function beginStudyRound(size) {
 
 function beginExam() {
   const exam = selectedExam();
-  if (!exam || startExam.disabled) return;
+  if (!exam || startExam.disabled || !examForm.reportValidity()) return;
   const plan = planExam(exam, withoutAnswered(questions), examOrigin.value, Math.random);
   if (plan.questions.length === 0) {
     updateExam();
@@ -525,7 +571,8 @@ function beginExam() {
   if (exam.format) scope.add(exam.format);
   scope.add(examOrigin.selectedOptions[0].textContent);
   if (plan.questions.length < plan.total) scope.add(`${plan.questions.length} de ${plan.total} questões`);
-  beginRound(prepareRound(plan.questions), scope, true);
+  const limit = examCountdown.checked ? examLimitInput.valueAsNumber * 60_000 : null;
+  beginRound(prepareRound(plan.questions), scope, { limit });
 }
 
 setupForm.addEventListener('submit', (event) => {
@@ -557,6 +604,34 @@ optionList.addEventListener('click', (event) => {
   selectAnswer(null);
 });
 
+document.addEventListener('keydown', (event) => {
+  const target = event.target instanceof Element ? event.target : null;
+  if (quizView.hidden || event.defaultPrevented || event.repeat || event.isComposing
+    || event.ctrlKey || event.altKey || event.metaKey || document.querySelector('dialog[open]')
+    || (target && target !== document.body && !quizView.contains(target))
+    || target?.closest('textarea, select, input:not([type="radio"]), [contenteditable]')) return;
+
+  if (event.key === 'ArrowRight' && !nextQuestion.disabled) {
+    event.preventDefault();
+    nextQuestion.click();
+    return;
+  }
+  if (optionsField.disabled) return;
+  if (event.key === 'Enter' && !confirmAnswer.disabled && !target?.closest('button, a[href], summary')) {
+    event.preventDefault();
+    confirmAnswer.click();
+    return;
+  }
+
+  const index = /^[1-5]$/.test(event.key) ? Number(event.key) - 1 : shortcutLetters.indexOf(event.key.toLowerCase());
+  if (event.key.length !== 1 || index < 0) return;
+  const option = optionList.querySelectorAll('.option-input')[index];
+  if (!option) return;
+  event.preventDefault();
+  if (!option.checked) option.click();
+  option.focus({ preventScroll: true });
+});
+
 function renderFeedbackExplanations(question, prefix = 'feedback') {
   const element = (suffix) => byId(`${prefix}-${suffix}`);
   const justification = question.justification || '';
@@ -584,17 +659,15 @@ function renderFeedbackExplanations(question, prefix = 'feedback') {
 
 confirmAnswer.addEventListener('click', async () => {
   if (confirmAnswer.disabled) return;
+  const elapsed = examTimeElapsed();
+  if (finishExpiredExam(elapsed)) return;
   const question = round[questionIndex];
   const answer = gradeAnswer(question, selectedId);
   if (!answer) return;
 
   answer.inDoubt = answer.isCorrect && answerInDoubt.checked;
   answers.push(answer);
-  if (examStartedAt !== null && answers.length === round.length) {
-    examElapsed = performance.now() - examStartedAt;
-    stopExamTimer();
-    quizTime.textContent = formatDuration(examElapsed);
-  }
+  if (elapsed !== null && answers.length === round.length) finishExamTimer(elapsed);
   optionsField.disabled = true;
   confirmAnswer.disabled = true;
   answerInDoubt.disabled = true;
@@ -626,13 +699,15 @@ confirmAnswer.addEventListener('click', async () => {
 });
 
 function renderResultAnswerLinks() {
-  resultAnswerLinks.replaceChildren(...answers.map((answer, index) => {
+  resultAnswerLinks.replaceChildren(...round.map((_, index) => {
+    const answer = answers[index];
     const item = document.createElement('li');
-    const button = makeElement('button', 'answer-key-button', `${index + 1} ${answer.isCorrect ? '✓' : '×'}`);
-    const outcome = answer.isCorrect ? (answer.inDoubt ? 'acerto na dúvida' : 'acerto') : 'erro';
+    const symbol = answer ? (answer.isCorrect ? '✓' : '×') : '–';
+    const outcome = !answer ? 'em branco' : answer.isCorrect ? (answer.inDoubt ? 'acerto na dúvida' : 'acerto') : 'erro';
+    const button = makeElement('button', 'answer-key-button', `${index + 1} ${symbol}`);
     button.type = 'button';
     button.dataset.index = String(index);
-    button.dataset.state = answer.isCorrect ? 'correct' : 'wrong';
+    button.dataset.state = !answer ? 'unanswered' : answer.isCorrect ? 'correct' : 'wrong';
     button.setAttribute('aria-label', `Rever questão ${index + 1}, ${outcome}`);
     item.append(button);
     return item;
@@ -645,39 +720,49 @@ resultAnswerLinks.addEventListener('click', (event) => {
   const index = Number(button.dataset.index);
   const question = round[index];
   const answer = answers[index];
+  const correct = answer?.correct ?? question.options.find(({ id }) => id === question.correctOptionId);
   byId('review-title').textContent = `Questão ${index + 1}`;
   renderQuestionBody(question, 'review');
   byId('review-options').replaceChildren(...question.options.map(({ id, letter, text }) => {
     const item = makeElement('li', 'review-option');
-    if (id === answer.correct.id) item.dataset.state = 'correct';
-    else if (id === answer.selected.id) item.dataset.state = 'wrong';
+    if (id === correct.id) item.dataset.state = 'correct';
+    else if (id === answer?.selected.id) item.dataset.state = 'wrong';
     item.append(makeElement('span', 'option-letter', letter), makeElement('span', 'option-text', text));
     return item;
   }));
-  byId('review-feedback').dataset.state = answer.isCorrect ? 'correct' : 'wrong';
-  const outcome = answer.inDoubt ? 'Acertou na dúvida' : answer.isCorrect ? 'Acertou' : 'Errou';
-  byId('review-answer-summary').textContent = `${outcome} · Você marcou ${answer.selected.letter} · Gabarito da rodada — ${answer.correct.letter}`;
+  byId('review-feedback').dataset.state = button.dataset.state;
+  const outcome = !answer ? 'Em branco' : answer.inDoubt ? 'Acertou na dúvida' : answer.isCorrect ? 'Acertou' : 'Errou';
+  const response = answer ? ` · Você marcou ${answer.selected.letter}` : '';
+  byId('review-answer-summary').textContent = `${outcome}${response} · Gabarito da rodada — ${correct.letter}`;
   renderFeedbackExplanations(question, 'review');
   reviewDialog.showModal();
 });
 
 function showResult() {
   const result = summarize(answers);
-  byId('result-title').textContent = activity.value ? 'Simulado concluído' : 'Rodada concluída';
+  const unanswered = round.length - answers.length;
+  const expired = unanswered > 0;
+  byId('result-title').textContent = expired ? 'Tempo esgotado' : activity.value ? 'Simulado concluído' : 'Rodada concluída';
   playAgain.textContent = activity.value ? 'Gerar outro simulado' : 'Jogar outra rodada';
   byId('result-correct').textContent = integer.format(result.correct);
   byId('result-wrong').textContent = integer.format(result.wrong);
-  byId('result-percent').textContent = percent.format(result.percentage);
+  byId('result-percent').textContent = percent.format(expired ? result.correct / round.length : result.percentage);
   const noun = answers.length === 1 ? 'questão' : 'questões';
-  byId('result-total').textContent = `Você respondeu ${integer.format(answers.length)} ${noun}.`;
+  byId('result-total').textContent = expired
+    ? `${integer.format(answers.length)} de ${integer.format(round.length)} respondidas. Em branco: ${integer.format(unanswered)}.`
+    : `Você respondeu ${integer.format(answers.length)} ${noun}.`;
   byId('result-timer').hidden = examElapsed === null;
   byId('result-time').textContent = examElapsed === null ? '' : formatDuration(examElapsed);
+  byId('result-average-label').hidden = answers.length === 0;
+  byId('result-average').textContent = examElapsed === null || answers.length === 0
+    ? ''
+    : formatDuration(examElapsed / answers.length, Math.round);
   renderResultAnswerLinks();
   showView(resultView, byId('result-title'));
 }
 
 nextQuestion.addEventListener('click', () => {
-  if (nextQuestion.disabled) return;
+  if (nextQuestion.disabled || finishExpiredExam(examTimeElapsed())) return;
   nextQuestion.disabled = true;
   questionIndex += 1;
   if (questionIndex === round.length) {
