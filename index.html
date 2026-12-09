@@ -6,8 +6,8 @@
   <meta name="theme-color" content="#f4f3ed">
   <meta name="description" content="Treino para concursos com questões jurídicas da FAFIPA e correção imediata.">
   <title>FAFIPA Jurídico · Treino para concursos</title>
-  <link rel="stylesheet" href="./styles.css?v=11">
-  <script type="module" src="./app.js?v=13"></script>
+  <link rel="stylesheet" href="./styles.css?v=12">
+  <script type="module" src="./app.js?v=14"></script>
 </head>
 <body>
   <header class="site-header">
@@ -67,6 +67,7 @@
       <div class="result-stat result-rate"><dt>Taxa de acerto</dt><dd id="performance-rate">0%</dd></div>
       <div class="result-stat"><dt>Taxa de erro</dt><dd id="performance-error-rate">0%</dd></div>
     </dl>
+    <p id="performance-uncertain" class="performance-context" hidden></p>
     <section id="performance-disciplines" aria-labelledby="performance-disciplines-title" hidden>
       <h3 id="performance-disciplines-title">Por ramo do Direito</h3>
       <div class="performance-table">
@@ -78,7 +79,7 @@
     </section>
     <section id="performance-radar-section" aria-labelledby="performance-radar-title" hidden>
       <h3 id="performance-radar-title">Radar de acertos por ramo</h3>
-      <p class="performance-context">Taxa acumulada dos ramos praticados, de 0% a 100%.</p>
+      <p class="performance-context">Taxa de acerto por ramo, excluindo acertos marcados na dúvida.</p>
       <div class="performance-radar">
         <canvas id="performance-radar" width="480" height="480" aria-hidden="true"></canvas>
         <ol id="performance-radar-legend"></ol>
@@ -206,6 +207,18 @@
 
         <section class="panel round-panel" aria-labelledby="round-title">
           <h2 id="round-title">Sua rodada</h2>
+          <div class="form-field review-field">
+            <label for="review-filter">Caderno de revisão</label>
+            <div class="select-wrap">
+              <select id="review-filter" disabled>
+                <option value="">Todas as questões</option>
+                <option value="errors">Só erradas</option>
+                <option value="doubts">Só acertos na dúvida</option>
+                <option value="reviewMarks">Só marcadas para revisar</option>
+              </select>
+            </div>
+            <p id="review-filter-note" class="performance-context" hidden>As rodadas de revisão incluem questões já respondidas.</p>
+          </div>
           <div class="availability" role="status" aria-live="polite" aria-atomic="true">
             <strong id="available-count">0</strong>
             <span id="available-label">questões disponíveis</span>
@@ -317,6 +330,10 @@
           <p id="feedback-teacher-unavailable" class="teacher-explanation-status" hidden>Explicação do professor indisponível na planilha.</p>
         </section>
         <div class="question-actions">
+          <div class="question-review-actions">
+            <label class="session-mode"><input id="answer-in-doubt" type="checkbox" autocomplete="off"> Respondi na dúvida</label>
+            <button id="mark-for-review" class="button button-secondary" type="button" aria-pressed="false">Revisar depois</button>
+          </div>
           <button id="confirm-answer" class="button button-primary" type="button" disabled>Confirmar resposta</button>
           <button id="next-question" class="button button-secondary" type="button" disabled>Próxima questão</button>
         </div>
@@ -343,6 +360,10 @@
             <dd id="result-percent">0%</dd>
           </div>
         </dl>
+        <section class="result-answer-key" aria-labelledby="result-answer-title">
+          <h2 id="result-answer-title">Gabarito da rodada</h2>
+          <ol id="result-answer-links"></ol>
+        </section>
         <p id="replay-status" class="performance-context" hidden></p>
         <div class="result-actions">
           <button id="change-filters" type="button" class="button button-secondary">Alterar filtros</button>
@@ -351,6 +372,35 @@
       </section>
     </div>
   </main>
+
+  <dialog id="answer-review-dialog" aria-labelledby="review-title">
+    <div class="performance-heading">
+      <h2 id="review-title"></h2>
+      <form method="dialog"><button type="submit" class="button button-secondary" autofocus>Fechar</button></form>
+    </div>
+    <div class="question-body">
+      <div id="review-support" class="question-support question-copy" hidden></div>
+      <div id="review-stem" class="question-stem question-copy"></div>
+      <div id="review-statements" class="question-statements" hidden></div>
+    </div>
+    <ul id="review-options" class="review-options" aria-label="Alternativas da rodada"></ul>
+    <section id="review-feedback" class="feedback">
+      <p id="review-answer-summary" class="feedback-key"></p>
+      <p id="review-letter-map" class="feedback-letter-map" hidden>
+        <strong>Letras da planilha → rodada</strong>
+        <span id="review-letter-pairs"></span>
+      </p>
+      <section id="review-justification" class="feedback-explanation" aria-labelledby="review-justification-title" hidden>
+        <h3 id="review-justification-title">Justificativa</h3>
+        <p id="review-justification-text" class="question-copy"></p>
+      </section>
+      <section id="review-teacher" class="feedback-explanation" aria-labelledby="review-teacher-title" hidden>
+        <h3 id="review-teacher-title">Explicação do professor</h3>
+        <p id="review-teacher-text" class="question-copy"></p>
+      </section>
+      <p id="review-teacher-unavailable" class="teacher-explanation-status" hidden>Explicação do professor indisponível na planilha.</p>
+    </section>
+  </dialog>
 
   <footer class="site-footer">
     <div class="shell footer-inner">

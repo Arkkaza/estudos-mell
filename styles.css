@@ -225,6 +225,7 @@ select:not(:disabled):hover { border-color: #758d7e; }
 .availability strong { min-width: 1.17ch; font: 400 2.1rem/1.12 var(--serif); font-variant-numeric: lining-nums tabular-nums; }
 .availability span { color: #354d41; font-size: .9rem; }
 .size-settings { margin-block: .9rem 1.05rem; }
+.review-field { margin-top: .85rem; }
 .size-picker { display: flex; flex-wrap: wrap; gap: .55rem .8rem; }
 .stepper { display: inline-flex; align-items: stretch; border: 1px solid #cdd5ca; border-radius: .5rem; }
 .stepper button {
@@ -450,6 +451,10 @@ progress::-moz-progress-bar { background: var(--pine); border-radius: 9rem; }
 .teacher-explanation-status, .feedback-letter-map { color: var(--muted); font-size: .875rem; }
 .feedback-letter-map { display: flex; flex-wrap: wrap; gap: .15rem .6rem; margin-top: .65rem; }
 .question-actions { margin-top: 1.3rem; justify-content: end; }
+.question-review-actions { display: flex; flex-wrap: wrap; gap: .45rem; margin-inline-end: auto; font-size: .85rem; }
+.question-review-actions .button { min-height: 2.5rem; padding: .38rem .6rem; }
+.question-review-actions .button[aria-pressed='true'] { background: var(--mint); }
+.question-review-actions label:has(input:disabled) { cursor: default; }
 #next-question:not(:disabled) { background: var(--pine); border-color: var(--pine); color: #fff; }
 #next-question:not(:disabled):hover { background: var(--pine-dark); border-color: var(--pine-dark); }
 #confirm-answer:disabled { background: #f4f5ef; border-color: #d8dfd5; color: #65736b; }
@@ -465,6 +470,43 @@ progress::-moz-progress-bar { background: var(--pine); border-radius: 9rem; }
 .result-stat dt { color: #3f564a; font-size: .9rem; overflow-wrap: anywhere; }
 .result-stat dd { color: var(--ink); font: 400 clamp(1.5rem, 5vw, 2.9rem)/1.12 var(--serif); }
 .result-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: .7rem; }
+.result-answer-key { margin-block: 1.15rem; text-align: start; }
+.result-answer-key h2 { font: 400 1.35rem/1.2 var(--serif); }
+.result-answer-key ol {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .45rem;
+  max-height: 13rem;
+  overflow: auto;
+  margin: .65rem 0 0;
+  padding: .4rem;
+  list-style: none;
+}
+.answer-key-button {
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  padding-inline: .4rem;
+  border: 1px solid #739b79;
+  border-radius: .45rem;
+  color: #164b31;
+  background: #eaf3e9;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+}
+.answer-key-button[data-state='wrong'] { color: #753627; border-color: #c08779; background: #fff1ed; }
+.answer-key-button:hover { border-color: currentColor; }
+.review-options { display: grid; gap: .4rem; padding: 0; list-style: none; }
+.review-option {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: .55rem;
+  padding: .65rem;
+  border: 1px solid var(--line);
+  border-radius: .5rem;
+}
+.review-option[data-state='correct'] { background: #eaf3e9; border-color: #739b79; }
+.review-option[data-state='wrong'] { background: #fff1ed; border-color: #c08779; }
 
 @media (max-width: 52rem) {
   .hero::before { background-position: 60% center; }
@@ -552,7 +594,7 @@ html { scroll-padding-top: 9.75rem; }
   inset: 0 0 0 var(--accuracy);
   background: #fffefabb;
 }
-#performance-dialog, #profile-create-dialog {
+#performance-dialog, #profile-create-dialog, #answer-review-dialog {
   width: min(40rem, calc(100% - 2rem));
   max-height: calc(100dvh - 2rem);
   padding: clamp(1rem, 4vw, 2rem);
@@ -562,7 +604,8 @@ html { scroll-padding-top: 9.75rem; }
   color: var(--ink);
 }
 #profile-create-dialog { width: min(26rem, calc(100% - 2rem)); }
-#performance-dialog::backdrop, #profile-create-dialog::backdrop { background: #172b24a3; }
+#answer-review-dialog { width: min(48rem, calc(100% - 2rem)); }
+#performance-dialog::backdrop, #profile-create-dialog::backdrop, #answer-review-dialog::backdrop { background: #172b24a3; }
 .performance-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .6rem; }
 .performance-heading h2 { font: 400 clamp(1.55rem, 5vw, 2.2rem)/1.12 var(--serif); }
 .performance-context { color: var(--muted); margin-top: .65rem; }

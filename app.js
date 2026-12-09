@@ -9,8 +9,8 @@ import {
   summarize,
 } from './game.js?v=10';
 import { exams, pgmEssentialExam, planExam } from './exams.js?v=13';
-import { setProfileControlsLocked } from './performance.js?v=8';
-import { onProfileProgressChange, profileState, recordPerformance, resetProfileProgress } from './profiles.js?v=7';
+import { setProfileControlsLocked } from './performance.js?v=9';
+import { onProfileProgressChange, profileState, recordPerformance, resetProfileProgress, setReviewMark } from './profiles.js?v=8';
 
 const byId = (id) => document.getElementById(id);
 const setupView = byId('setup-view');
@@ -30,6 +30,7 @@ const subtopicSearch = byId('subtopic-search');
 const topicList = byId('topic-list');
 const subtopicList = byId('subtopic-list');
 const clearFilters = byId('clear-filters');
+const reviewFilter = byId('review-filter');
 const quantity = byId('round-size');
 const sizeMinus = byId('size-minus');
 const sizePlus = byId('size-plus');
@@ -48,6 +49,10 @@ const optionList = byId('option-list');
 const feedback = byId('feedback');
 const confirmAnswer = byId('confirm-answer');
 const nextQuestion = byId('next-question');
+const answerInDoubt = byId('answer-in-doubt');
+const markForReview = byId('mark-for-review');
+const resultAnswerLinks = byId('result-answer-links');
+const reviewDialog = byId('answer-review-dialog');
 const integer = new Intl.NumberFormat('pt-BR');
 const percent = new Intl.NumberFormat('pt-BR', { style: 'percent', maximumFractionDigits: 1 });
 const collator = new Intl.Collator('pt-BR');
@@ -93,7 +98,10 @@ function refreshQuantityButtons() {
 
 function updateScope() {
   const scoped = filterQuestions(eligibleQuestions, { discipline: discipline.value });
-  candidates = withoutAnswered(filterStudyQuestions(scoped, { topics, subtopics }));
+  const filtered = filterStudyQuestions(scoped, { topics, subtopics });
+  const queue = profileState()[reviewFilter.value];
+  candidates = queue ? filtered.filter(({ id }) => queue.has(id)) : withoutAnswered(filtered);
+  byId('review-filter-note').hidden = !queue || !omitAnswered.checked;
   candidateCount = availableCount(candidates);
   byId('available-count').textContent = integer.format(candidateCount);
   byId('available-label').textContent = candidateCount === 1 ? 'questão disponível' : 'questões disponíveis';
@@ -293,12 +301,13 @@ for (const [search, list, render] of [
   });
 }
 clearFilters.addEventListener('click', () => {
-  questionKind.value = questionEducation.value = discipline.value = '';
+  questionKind.value = questionEducation.value = discipline.value = reviewFilter.value = '';
   topics.clear();
   subtopics.clear();
   byId('topic-picker').open = byId('subtopic-picker').open = false;
   updateQuestionFilters();
 });
+reviewFilter.addEventListener('change', updateScope);
 omitAnswered.addEventListener('change', updateScope);
 resetAnswered.addEventListener('click', async () => {
   const { active } = profileState();
@@ -323,6 +332,7 @@ onProfileProgressChange(() => {
   if (activeProfileId !== active.id && !resultView.hidden) showSetup();
   activeProfileId = active.id;
   updateAnsweredReset();
+  updateReviewMark();
   updateScope();
 });
 updateAnsweredReset();
@@ -379,8 +389,10 @@ function makeElement(tag, className, content) {
   return element;
 }
 
-function renderStatements(question) {
-  const statements = byId('question-statements');
+function renderQuestionBody(question, prefix) {
+  setOptionalText(byId(`${prefix}-support`), compactLineBreaks(question.support || ''));
+  byId(`${prefix}-stem`).textContent = compactLineBreaks(question.stem);
+  const statements = byId(`${prefix}-statements`);
   const stem = question.stem.replace(/\s+/g, ' ').trim();
   const items = question.statements.filter(({ text }) =>
     !stem.includes(text.replace(/\s+/g, ' ').trim()),
@@ -393,6 +405,22 @@ function renderStatements(question) {
   }));
   statements.hidden = items.length === 0;
 }
+
+function updateReviewMark() {
+  const question = round[questionIndex];
+  markForReview.setAttribute('aria-pressed', String(Boolean(question && profileState().reviewMarks.has(question.id))));
+}
+
+markForReview.addEventListener('click', async () => {
+  const question = round[questionIndex];
+  if (!question) return;
+  markForReview.disabled = true;
+  try {
+    await setReviewMark(question.id, !profileState().reviewMarks.has(question.id));
+  } finally {
+    markForReview.disabled = false;
+  }
+});
 
 function renderOption(option) {
   const item = makeElement('div', 'option-item');
@@ -440,10 +468,10 @@ function renderQuestion() {
   roundProgress.value = answers.length;
   setOptionalText(byId('question-exam-subject'), question.examSubject || '');
   setOptionalText(byId('question-source'), sourceLabel);
-  setOptionalText(byId('question-support'), compactLineBreaks(question.support || ''));
-  byId('question-stem').textContent = compactLineBreaks(question.stem);
-  renderStatements(question);
+  renderQuestionBody(question, 'question');
   optionList.replaceChildren(...question.options.map(renderOption));
+  answerInDoubt.checked = answerInDoubt.disabled = false;
+  updateReviewMark();
   optionsField.disabled = false;
   feedback.hidden = true;
   confirmAnswer.disabled = true;
@@ -456,7 +484,7 @@ function beginRound(questionsInRound, scope, isExam = false) {
   round = questionsInRound;
   answers = [];
   questionIndex = 0;
-  if (omitAnswered.checked) scope.add('Modo Sem Repetição');
+  if (omitAnswered.checked && (isExam || !reviewFilter.value)) scope.add('Modo Sem Repetição');
   byId('quiz-scope').textContent = [...scope].join(' › ');
   byId('quiz-mode').textContent = isExam ? 'Simulado' : 'Modo estudo';
   byId('quiz-timer').hidden = !isExam;
@@ -481,6 +509,7 @@ function beginStudyRound(size) {
   if (selectedSubtopics.length > 1) scope.add(`${selectedSubtopics.length} subtemas`);
   if (questionKind.value) scope.add(questionKind.selectedOptions[0].textContent);
   if (questionEducation.value) scope.add(`Nível ${questionEducation.selectedOptions[0].textContent}`);
+  if (reviewFilter.value) scope.add(reviewFilter.selectedOptions[0].textContent);
   beginRound(createRound(candidates, size), scope);
 }
 
@@ -528,25 +557,26 @@ optionList.addEventListener('click', (event) => {
   selectAnswer(null);
 });
 
-function renderFeedbackExplanations(question) {
+function renderFeedbackExplanations(question, prefix = 'feedback') {
+  const element = (suffix) => byId(`${prefix}-${suffix}`);
   const justification = question.justification || '';
-  byId('feedback-justification').hidden = !justification;
-  byId('feedback-justification-text').textContent = compactLineBreaks(justification);
+  element('justification').hidden = !justification;
+  element('justification-text').textContent = compactLineBreaks(justification);
 
   const explanation = question.teacherExplanation || '';
-  byId('feedback-teacher').hidden = !explanation;
-  byId('feedback-teacher-unavailable').hidden = Boolean(explanation);
-  byId('feedback-teacher-text').textContent = compactLineBreaks(explanation);
+  element('teacher').hidden = !explanation;
+  element('teacher-unavailable').hidden = Boolean(explanation);
+  element('teacher-text').textContent = compactLineBreaks(explanation);
 
   const citesLetters = /\b(?:[Aa]lternativa|[Oo]pção|[Ll]etra)\s+["“‘'(]?[A-Z]\b|^[A-Z][.)]\s/m.test(justification);
   const lettersMoved = (Boolean(explanation) || citesLetters)
     && question.options.some(({ letter, originalLetter }) => letter !== originalLetter);
-  byId('feedback-letter-map').hidden = !lettersMoved;
+  element('letter-map').hidden = !lettersMoved;
   if (lettersMoved) {
     const originalOrder = [...question.options].sort((a, b) =>
       a.originalLetter.length - b.originalLetter.length || a.originalLetter.localeCompare(b.originalLetter),
     );
-    byId('feedback-letter-pairs').textContent = originalOrder
+    element('letter-pairs').textContent = originalOrder
       .map(({ originalLetter, letter }) => `${originalLetter} → ${letter}`)
       .join(' · ');
   }
@@ -558,6 +588,7 @@ confirmAnswer.addEventListener('click', async () => {
   const answer = gradeAnswer(question, selectedId);
   if (!answer) return;
 
+  answer.inDoubt = answer.isCorrect && answerInDoubt.checked;
   answers.push(answer);
   if (examStartedAt !== null && answers.length === round.length) {
     examElapsed = performance.now() - examStartedAt;
@@ -566,7 +597,8 @@ confirmAnswer.addEventListener('click', async () => {
   }
   optionsField.disabled = true;
   confirmAnswer.disabled = true;
-  const saved = testMode.checked ? null : recordPerformance(question, answer.isCorrect);
+  answerInDoubt.disabled = true;
+  const saved = testMode.checked ? null : recordPerformance(question, answer.isCorrect, answer.inDoubt);
   roundProgress.value = answers.length;
 
   for (const row of optionList.querySelectorAll('.option-row')) {
@@ -593,6 +625,42 @@ confirmAnswer.addEventListener('click', async () => {
   if (round[questionIndex] === question) nextQuestion.disabled = false;
 });
 
+function renderResultAnswerLinks() {
+  resultAnswerLinks.replaceChildren(...answers.map((answer, index) => {
+    const item = document.createElement('li');
+    const button = makeElement('button', 'answer-key-button', `${index + 1} ${answer.isCorrect ? '✓' : '×'}`);
+    const outcome = answer.isCorrect ? (answer.inDoubt ? 'acerto na dúvida' : 'acerto') : 'erro';
+    button.type = 'button';
+    button.dataset.index = String(index);
+    button.dataset.state = answer.isCorrect ? 'correct' : 'wrong';
+    button.setAttribute('aria-label', `Rever questão ${index + 1}, ${outcome}`);
+    item.append(button);
+    return item;
+  }));
+}
+
+resultAnswerLinks.addEventListener('click', (event) => {
+  const button = event.target.closest('button[data-index]');
+  if (!button) return;
+  const index = Number(button.dataset.index);
+  const question = round[index];
+  const answer = answers[index];
+  byId('review-title').textContent = `Questão ${index + 1}`;
+  renderQuestionBody(question, 'review');
+  byId('review-options').replaceChildren(...question.options.map(({ id, letter, text }) => {
+    const item = makeElement('li', 'review-option');
+    if (id === answer.correct.id) item.dataset.state = 'correct';
+    else if (id === answer.selected.id) item.dataset.state = 'wrong';
+    item.append(makeElement('span', 'option-letter', letter), makeElement('span', 'option-text', text));
+    return item;
+  }));
+  byId('review-feedback').dataset.state = answer.isCorrect ? 'correct' : 'wrong';
+  const outcome = answer.inDoubt ? 'Acertou na dúvida' : answer.isCorrect ? 'Acertou' : 'Errou';
+  byId('review-answer-summary').textContent = `${outcome} · Você marcou ${answer.selected.letter} · Gabarito da rodada — ${answer.correct.letter}`;
+  renderFeedbackExplanations(question, 'review');
+  reviewDialog.showModal();
+});
+
 function showResult() {
   const result = summarize(answers);
   byId('result-title').textContent = activity.value ? 'Simulado concluído' : 'Rodada concluída';
@@ -604,6 +672,7 @@ function showResult() {
   byId('result-total').textContent = `Você respondeu ${integer.format(answers.length)} ${noun}.`;
   byId('result-timer').hidden = examElapsed === null;
   byId('result-time').textContent = examElapsed === null ? '' : formatDuration(examElapsed);
+  renderResultAnswerLinks();
   showView(resultView, byId('result-title'));
 }
 
@@ -644,7 +713,8 @@ async function loadBank() {
       kind: question.kind ?? (/^questões inéditas\b/iu.test(question.source?.exam || '') ? 'unpublished' : 'original'),
     }));
     const disciplines = filterLabels(questions, 'discipline');
-    activity.disabled = clearFilters.disabled = questionKind.disabled = questionEducation.disabled = questions.length === 0;
+    activity.disabled = clearFilters.disabled = questionKind.disabled = questionEducation.disabled =
+      reviewFilter.disabled = questions.length === 0;
     updateQuestionFilters();
     byId('bank-count').textContent = integer.format(questions.length);
     if (Number.isSafeInteger(bank.catalogCount) && bank.catalogCount >= questions.length) {

@@ -40,18 +40,30 @@ function readScores(entries) {
     const [scope, stats] = entry;
     const path = typeof scope === 'string' ? [scope, '', ''] : scope;
     if (!Array.isArray(path) || path.length !== 3 || !path.every((label) => typeof label === 'string')) continue;
-    if (stats && [stats.correct, stats.wrong].every((count) => Number.isSafeInteger(count) && count >= 0)
-      && stats.correct + stats.wrong > 0) scores.set(JSON.stringify(path), stats);
+    if (!stats || ![stats.correct, stats.wrong].every((count) => Number.isSafeInteger(count) && count >= 0)
+      || stats.correct + stats.wrong === 0) continue;
+    const { correct, wrong, uncertain } = stats;
+    const marked = Number.isSafeInteger(uncertain) && uncertain >= 0 && uncertain <= correct ? uncertain : 0;
+    scores.set(JSON.stringify(path), { correct, wrong, uncertain: marked });
   }
   return scores;
+}
+
+function readQuestionIds(values) {
+  return new Set(Array.isArray(values) ? values.filter((key) => typeof key === 'string') : []);
 }
 
 function readProgress(id) {
   if (unsavedProgress.has(id)) return sessionProgress.get(id);
   const saved = read(progressKey(id));
   const scores = saved?.scores ?? (id === defaultProfile.id ? read(legacyKey) : []);
-  const answered = Array.isArray(saved?.answered) ? saved.answered.filter((key) => typeof key === 'string') : [];
-  return { scores: readScores(scores), answered: new Set(answered) };
+  return {
+    scores: readScores(scores),
+    answered: readQuestionIds(saved?.answered),
+    errors: readQuestionIds(saved?.errors),
+    doubts: readQuestionIds(saved?.doubts),
+    reviewMarks: readQuestionIds(saved?.reviewMarks),
+  };
 }
 
 let profiles = readProfiles();
@@ -75,8 +87,7 @@ export function profileState() {
   return {
     profiles,
     active: profiles.find(({ id }) => id === activeId),
-    scores: progress.scores,
-    answered: progress.answered,
+    ...progress,
     savedLocally: registrySaved && !unsavedProgress.has(activeId),
   };
 }
@@ -112,6 +123,9 @@ function updateProgress(change) {
     const stored = write(progressKey(id), {
       scores: [...updated.scores].map(([path, stats]) => [JSON.parse(path), stats]),
       answered: [...updated.answered],
+      errors: [...updated.errors],
+      doubts: [...updated.doubts],
+      reviewMarks: [...updated.reviewMarks],
     });
     if (stored) {
       unsavedProgress.delete(id);
@@ -127,20 +141,40 @@ function updateProgress(change) {
   });
 }
 
-export function recordPerformance({ id, discipline, topic = '', subtopic = '' }, isCorrect) {
-  return updateProgress(({ scores, answered }) => {
+export function recordPerformance({ id, discipline, topic = '', subtopic = '' }, isCorrect, inDoubt = false) {
+  return updateProgress(({ scores, answered, errors, doubts }) => {
     const key = JSON.stringify([discipline, topic, subtopic]);
-    const stats = scores.get(key) ?? { correct: 0, wrong: 0 };
+    const stats = scores.get(key) ?? { correct: 0, wrong: 0, uncertain: 0 };
     stats[isCorrect ? 'correct' : 'wrong'] += 1;
+    if (isCorrect && inDoubt) {
+      stats.uncertain += 1;
+      doubts.add(id);
+    } else {
+      doubts.delete(id);
+    }
+    if (isCorrect) errors.delete(id);
+    else errors.add(id);
     scores.set(key, stats);
     answered.add(id);
   });
 }
 
-export function resetProfileProgress({ score, answered }) {
+export function setReviewMark(id, marked) {
+  return updateProgress(({ reviewMarks }) => {
+    if (marked) reviewMarks.add(id);
+    else reviewMarks.delete(id);
+  });
+}
+
+export function resetProfileProgress({ score, answered, review }) {
   return updateProgress((progress) => {
     if (score) progress.scores.clear();
     if (answered) progress.answered.clear();
+    if (review) {
+      progress.errors.clear();
+      progress.doubts.clear();
+      progress.reviewMarks.clear();
+    }
   });
 }
 

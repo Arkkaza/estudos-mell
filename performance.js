@@ -1,5 +1,5 @@
 import { filterLabels, filterQuestions } from './game.js';
-import { createProfile, onProfileProgressChange, profileState, resetProfileProgress, selectProfile } from './profiles.js?v=7';
+import { createProfile, onProfileProgressChange, profileState, resetProfileProgress, selectProfile } from './profiles.js?v=8';
 
 const byId = (id) => document.getElementById(id);
 const dialog = byId('performance-dialog');
@@ -23,7 +23,7 @@ const resetActions = [
   {
     button: byId('reset-score'),
     score: true,
-    message: (name) => `Zerar acertos e erros de “${name}”? A lista de questões respondidas será mantida.`,
+    message: (name) => `Zerar acertos e erros de “${name}”? As questões respondidas e as listas de revisão serão mantidas.`,
   },
   {
     button: byId('reset-answered'),
@@ -34,7 +34,8 @@ const resetActions = [
     button: byId('reset-all-progress'),
     score: true,
     answered: true,
-    message: (name) => `Limpar a lista de questões respondidas e zerar o placar de “${name}”?`,
+    review: true,
+    message: (name) => `Zerar o placar e limpar as questões respondidas e as listas de revisão de “${name}”?`,
   },
 ];
 let pendingReset = null;
@@ -55,7 +56,8 @@ function summarize(records) {
   return records.reduce((total, stats) => ({
     correct: total.correct + stats.correct,
     wrong: total.wrong + stats.wrong,
-  }), { correct: 0, wrong: 0 });
+    uncertain: total.uncertain + stats.uncertain,
+  }), { correct: 0, wrong: 0, uncertain: 0 });
 }
 
 function groupStats(records, key, missing) {
@@ -152,7 +154,7 @@ function renderTable(grouped) {
 }
 
 function renderPerformance() {
-  const { active, profiles, scores, answered, savedLocally } = profileState();
+  const { active, profiles, scores, answered, errors, doubts, reviewMarks, savedLocally } = profileState();
   if (active.id !== previousProfileId) {
     for (const select of selects) select.value = '';
     resetPrompt.hidden = true;
@@ -164,7 +166,8 @@ function renderPerformance() {
     select.value = active.id;
   }
   for (const action of resetActions) {
-    action.button.disabled = !(action.score && scores.size || action.answered && answered.size);
+    action.button.disabled = !(action.score && scores.size || action.answered && answered.size
+      || action.review && (errors.size || doubts.size || reviewMarks.size));
   }
 
   const records = [...scores].map(([key, stats]) => {
@@ -186,7 +189,7 @@ function renderPerformance() {
   const inTopic = filterQuestions(inDiscipline, { topic: topic.value });
   fillFilter(subtopic, topic.value ? filterLabels(inTopic, 'subtopic') : [], 'Todos os subtemas');
   const scoped = filterQuestions(inTopic, { subtopic: subtopic.value });
-  const { correct, wrong } = summarize(scoped);
+  const { correct, wrong, uncertain } = summarize(scoped);
   const scopeTotal = correct + wrong;
 
   byId('performance-correct').textContent = integerFormat.format(correct);
@@ -197,6 +200,11 @@ function renderPerformance() {
     ? `${integerFormat.format(scopeTotal)} ${scopeTotal === 1 ? 'resposta confirmada' : 'respostas confirmadas'}`
     : 'Nenhuma resposta confirmada.';
   byId('performance-storage').hidden = savedLocally;
+  const uncertainSummary = byId('performance-uncertain');
+  uncertainSummary.hidden = uncertain === 0;
+  uncertainSummary.textContent = uncertain === 1
+    ? '1 acerto na dúvida. O radar exclui esse acerto.'
+    : `${integerFormat.format(uncertain)} acertos na dúvida. O radar exclui esses acertos.`;
 
   const dimension = topic.value ? 'subtopic' : discipline.value ? 'topic' : 'discipline';
   const [title, label, missing] = {
@@ -208,7 +216,10 @@ function renderPerformance() {
   byId('performance-disciplines-title').textContent = title;
   byId('performance-group-label').textContent = label;
   renderTable(groupStats(scoped, dimension, missing));
-  renderRadar(groupStats(records, 'discipline', 'Sem ramo registrado'));
+  const radarRecords = records
+    .map((record) => ({ ...record, correct: record.correct - record.uncertain }))
+    .filter(({ correct, wrong }) => correct + wrong > 0);
+  renderRadar(groupStats(radarRecords, 'discipline', 'Sem ramo registrado'));
 }
 
 for (const [index, select] of selects.entries()) {
