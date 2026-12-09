@@ -1,0 +1,306 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f4f3ed">
+  <meta name="description" content="Treino para concursos com questões jurídicas da FAFIPA e correção imediata.">
+  <title>FAFIPA Jurídico · Treino para concursos</title>
+  <link rel="stylesheet" href="./styles.css?v=8">
+  <script type="module" src="./app.js?v=8"></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="shell header-inner">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">§</span>
+        <span>FAFIPA <span class="brand-detail">Jurídico</span></span>
+      </div>
+      <button id="open-performance" type="button" class="button button-secondary">Desempenho</button>
+    </div>
+    <div class="shell accuracy-bar">
+      <div class="accuracy-caption">
+        <span>Taxa de acerto</span>
+        <label class="test-mode"><input id="test-mode" type="checkbox" autocomplete="off"> Modo Teste</label>
+        <strong id="accuracy-value" aria-live="polite">0%</strong>
+      </div>
+      <div id="accuracy-meter" class="accuracy-track" role="meter" aria-label="Taxa de acerto acumulada" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-valuetext="Sem respostas confirmadas"></div>
+      <div class="accuracy-scale" aria-hidden="true"><span>0%</span><span>100%</span></div>
+    </div>
+  </header>
+
+  <dialog id="performance-dialog" aria-labelledby="performance-title">
+    <div class="performance-heading">
+      <h2 id="performance-title">Seu desempenho</h2>
+      <form method="dialog"><button type="submit" class="button button-secondary" autofocus>Fechar</button></form>
+    </div>
+    <div class="profile-controls">
+      <div class="form-field">
+        <label for="performance-profile">Perfil ativo</label>
+        <div class="select-wrap"><select id="performance-profile"></select></div>
+      </div>
+      <button id="create-profile-from-performance" type="button" class="button button-secondary" aria-haspopup="dialog">Criar perfil</button>
+    </div>
+    <p id="profile-lock" class="performance-context" hidden>Troque ou crie perfis entre rodadas.</p>
+    <div class="performance-filters" role="group" aria-label="Filtros de desempenho">
+      <div class="form-field">
+        <label for="performance-discipline">Ramo do Direito</label>
+        <div class="select-wrap"><select id="performance-discipline"></select></div>
+      </div>
+      <div class="form-field">
+        <label for="performance-topic">Tema</label>
+        <div class="select-wrap"><select id="performance-topic"></select></div>
+      </div>
+      <div class="form-field">
+        <label for="performance-subtopic">Subtema</label>
+        <div class="select-wrap"><select id="performance-subtopic"></select></div>
+      </div>
+    </div>
+    <p id="performance-count" class="performance-context" tabindex="-1">Nenhuma resposta confirmada.</p>
+    <dl class="result-stats performance-stats">
+      <div class="result-stat"><dt>Acertos</dt><dd id="performance-correct">0</dd></div>
+      <div class="result-stat"><dt>Erros</dt><dd id="performance-wrong">0</dd></div>
+      <div class="result-stat result-rate"><dt>Taxa de acerto</dt><dd id="performance-rate">0%</dd></div>
+      <div class="result-stat"><dt>Taxa de erro</dt><dd id="performance-error-rate">0%</dd></div>
+    </dl>
+    <section id="performance-disciplines" aria-labelledby="performance-disciplines-title" hidden>
+      <h3 id="performance-disciplines-title">Por ramo do Direito</h3>
+      <div class="performance-table">
+        <table>
+          <thead><tr><th id="performance-group-label" scope="col">Ramo</th><th scope="col">Acertos</th><th scope="col">Erros</th><th scope="col">% de acerto</th></tr></thead>
+          <tbody id="performance-rows"></tbody>
+        </table>
+      </div>
+    </section>
+    <section id="performance-radar-section" aria-labelledby="performance-radar-title" hidden>
+      <h3 id="performance-radar-title">Radar de acertos por ramo</h3>
+      <p class="performance-context">Taxa acumulada dos ramos praticados, de 0% a 100%.</p>
+      <div class="performance-radar">
+        <canvas id="performance-radar" width="480" height="480" aria-hidden="true"></canvas>
+        <ol id="performance-radar-legend"></ol>
+      </div>
+    </section>
+    <div class="score-reset">
+      <div class="score-reset-buttons">
+        <button id="reset-score" type="button" class="button button-secondary">Zerar placar</button>
+        <button id="reset-answered" type="button" class="button button-secondary">Limpar questões respondidas</button>
+        <button id="reset-all-progress" type="button" class="button button-secondary">Limpar questões e placar</button>
+      </div>
+      <div id="reset-score-options" hidden>
+        <p id="reset-progress-message"></p>
+        <div class="score-reset-actions">
+          <button id="cancel-reset-score" type="button" class="button button-secondary">Cancelar</button>
+          <button id="confirm-reset-score" type="button" class="button button-danger">Confirmar</button>
+        </div>
+      </div>
+    </div>
+    <p id="performance-storage" class="performance-context" hidden>O histórico está disponível nesta sessão. O navegador bloqueou o salvamento local.</p>
+  </dialog>
+
+  <dialog id="profile-create-dialog" aria-labelledby="profile-create-title">
+    <div class="performance-heading">
+      <h2 id="profile-create-title">Criar perfil</h2>
+    </div>
+    <form id="new-profile-form" class="form-field">
+      <label for="new-profile-name">Nome do perfil</label>
+      <input id="new-profile-name" type="text" maxlength="48" required autofocus>
+      <div class="profile-create-actions">
+        <button id="cancel-create-profile" type="button" class="button button-secondary">Cancelar</button>
+        <button type="submit" class="button button-primary">Criar perfil</button>
+      </div>
+    </form>
+  </dialog>
+
+  <main class="shell main-shell">
+    <div id="setup-view">
+      <section class="hero" aria-labelledby="setup-title">
+        <div class="hero-content">
+          <p class="eyebrow hero-eyebrow">Modo estudo</p>
+          <h1 id="setup-title" tabindex="-1">Estude Direito<br><em>questão por questão.</em></h1>
+          <p class="hero-description">Pratique com questões da FAFIPA e exercícios inéditos no padrão da banca, com correção imediata.</p>
+        </div>
+      </section>
+
+      <div class="panel profile-controls setup-profile">
+        <div class="form-field">
+          <label for="setup-profile">Perfil ativo</label>
+          <div class="select-wrap"><select id="setup-profile"></select></div>
+        </div>
+        <button id="create-profile-from-setup" type="button" class="button button-primary" aria-haspopup="dialog">Criar perfil</button>
+      </div>
+
+      <p id="load-status" class="load-status" role="status">Carregando a base de questões…</p>
+      <form id="setup-form" class="setup-grid">
+        <section class="panel filters-panel" aria-labelledby="filters-title">
+          <div class="filters-intro">
+            <h2 id="filters-title">Escolha o conteúdo</h2>
+            <p>Estude um ramo inteiro ou refine por tema e subtema.</p>
+          </div>
+          <div class="filter-fields">
+            <div class="form-field">
+              <label for="question-kind">Origem das questões</label>
+              <div class="select-wrap">
+                <select id="question-kind" name="origem" disabled>
+                  <option value="">Todas as questões</option>
+                  <option value="unpublished">Inéditas</option>
+                  <option value="original">Originais</option>
+                </select>
+              </div>
+            </div>
+            <div class="form-field">
+              <label for="question-education">Escolaridade</label>
+              <div class="select-wrap">
+                <select id="question-education" name="escolaridade" disabled>
+                  <option value="">Todos os níveis</option>
+                  <option value="medio">Médio</option>
+                  <option value="superior">Superior</option>
+                </select>
+              </div>
+            </div>
+            <div class="form-field discipline-field">
+              <label for="discipline">Ramo do Direito</label>
+              <div class="select-wrap">
+                <select id="discipline" name="disciplina" disabled>
+                  <option value="">Todos</option>
+                </select>
+              </div>
+            </div>
+            <div class="form-field">
+              <label for="topic">Tema</label>
+              <div class="select-wrap">
+                <select id="topic" name="tema" disabled>
+                  <option value="">Todos os temas</option>
+                </select>
+              </div>
+              <input id="topic-search" class="topic-search" type="search" aria-label="Buscar tema" aria-controls="topic-matches" autocomplete="off" placeholder="Buscar tema" disabled>
+              <div id="topic-matches" class="topic-matches" role="group" aria-label="Temas encontrados" hidden></div>
+            </div>
+            <div class="form-field">
+              <label for="subtopic">Subtema</label>
+              <div class="select-wrap">
+                <select id="subtopic" name="subtema" disabled>
+                  <option value="">Todos os subtemas</option>
+                </select>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="panel round-panel" aria-labelledby="round-title">
+          <h2 id="round-title">Sua rodada</h2>
+          <label class="omit-answered"><input id="omit-answered" type="checkbox"> Omitir questões já respondidas</label>
+          <div class="availability" role="status" aria-live="polite" aria-atomic="true">
+            <strong id="available-count">0</strong>
+            <span id="available-label">questões disponíveis</span>
+          </div>
+          <div class="size-settings">
+            <label for="round-size">Questões na rodada</label>
+            <div class="size-picker">
+              <div class="stepper">
+                <button id="size-minus" type="button" aria-label="Reduzir quantidade" disabled>−</button>
+                <input id="round-size" name="quantidade" type="number" inputmode="numeric" min="1" step="1" value="10" required disabled>
+                <button id="size-plus" type="button" aria-label="Aumentar quantidade" disabled>+</button>
+              </div>
+              <div id="size-presets" class="size-presets" role="group" aria-label="Tamanhos de rodada">
+                <button type="button" data-size="5" aria-label="5 questões" aria-pressed="false" disabled>5</button>
+                <button type="button" data-size="10" aria-label="10 questões" aria-pressed="false" disabled>10</button>
+                <button type="button" data-size="20" aria-label="20 questões" aria-pressed="false" disabled>20</button>
+              </div>
+            </div>
+          </div>
+          <button type="submit" id="start-round" class="button button-primary" disabled>Iniciar rodada</button>
+        </section>
+      </form>
+    </div>
+
+    <div id="quiz-view" class="study-shell" hidden>
+      <div class="study-navbar">
+        <button id="quiz-back" class="text-button" type="button">Voltar aos filtros</button>
+        <span class="eyebrow study-mode">Modo estudo</span>
+      </div>
+      <section class="progress-panel" aria-label="Andamento da rodada">
+        <div class="progress-meta">
+          <p id="quiz-scope"></p>
+          <p id="progress-text"></p>
+        </div>
+        <progress id="round-progress" value="0" max="1" aria-label="Progresso da rodada"></progress>
+      </section>
+
+      <article id="question-card" class="panel question-card" aria-labelledby="question-title">
+        <div class="question-header">
+          <h1 id="question-title" tabindex="-1"></h1>
+          <p id="question-source" class="question-source" hidden></p>
+        </div>
+        <div class="question-body">
+          <div id="question-support" class="question-support question-copy" hidden></div>
+          <div id="question-stem" class="question-stem question-copy"></div>
+          <div id="question-statements" class="question-statements" hidden></div>
+        </div>
+        <fieldset id="options">
+          <legend>Alternativas</legend>
+          <div id="option-list" class="option-list"></div>
+        </fieldset>
+        <section id="feedback" class="feedback" aria-live="polite" aria-atomic="true" tabindex="-1" hidden>
+          <p id="feedback-status" class="feedback-status"></p>
+          <h2 id="feedback-key" class="feedback-key"></h2>
+          <p id="feedback-text" class="feedback-text question-copy"></p>
+          <p id="feedback-letter-map" class="feedback-letter-map" hidden>
+            <strong>Letras da planilha → rodada</strong>
+            <span id="feedback-letter-pairs"></span>
+          </p>
+          <section id="feedback-justification" class="feedback-explanation" aria-labelledby="feedback-justification-title" hidden>
+            <h3 id="feedback-justification-title">Justificativa</h3>
+            <p id="feedback-justification-text" class="question-copy"></p>
+          </section>
+          <section id="feedback-teacher" class="feedback-explanation" aria-labelledby="feedback-teacher-title" hidden>
+            <h3 id="feedback-teacher-title">Explicação do professor</h3>
+            <p id="feedback-teacher-text" class="question-copy"></p>
+          </section>
+          <p id="feedback-teacher-unavailable" class="teacher-explanation-status" hidden>Explicação do professor indisponível na planilha.</p>
+        </section>
+        <div class="question-actions">
+          <button id="confirm-answer" class="button button-primary" type="button" disabled>Confirmar resposta</button>
+          <button id="next-question" class="button button-secondary" type="button" disabled>Próxima questão</button>
+        </div>
+      </article>
+    </div>
+
+    <div id="result-view" class="study-shell" hidden>
+      <section class="panel result-panel" aria-labelledby="result-title">
+        <p class="eyebrow result-eyebrow">Resultado</p>
+        <h1 id="result-title" tabindex="-1">Rodada concluída</h1>
+        <p id="result-total"></p>
+        <dl class="result-stats">
+          <div class="result-stat">
+            <dt>Acertos</dt>
+            <dd id="result-correct">0</dd>
+          </div>
+          <div class="result-stat">
+            <dt>Erros</dt>
+            <dd id="result-wrong">0</dd>
+          </div>
+          <div class="result-stat result-rate">
+            <dt>Aproveitamento</dt>
+            <dd id="result-percent">0%</dd>
+          </div>
+        </dl>
+        <p id="replay-unavailable" class="performance-context" hidden>Não há mais questões disponíveis neste recorte.</p>
+        <div class="result-actions">
+          <button id="change-filters" type="button" class="button button-secondary">Alterar filtros</button>
+          <button id="play-again" type="button" class="button button-primary">Jogar outra rodada</button>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="shell footer-inner">
+      <span>FAFIPA Jurídico</span>
+      <p class="bank-summary">
+        <span><strong id="bank-count">—</strong> questões jogáveis<span id="catalog-summary" hidden> de <strong id="catalog-count"></strong> catalogadas</span></span>
+        <span><strong id="branch-count">—</strong> ramos do Direito</span>
+      </p>
+    </div>
+  </footer>
+</body>
+</html>
