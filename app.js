@@ -21,6 +21,7 @@ const examForm = byId('exam-form');
 const activity = byId('activity');
 const examOrigin = byId('exam-origin');
 const examFormat = byId('exam-format');
+const examOnlyErrors = byId('exam-only-errors');
 const examCountdown = byId('exam-countdown');
 const examLimitInput = byId('exam-limit');
 const startExam = byId('start-exam');
@@ -104,7 +105,7 @@ function updateScope() {
   const scoped = filterQuestions(eligibleQuestions, { discipline: discipline.value });
   const filtered = filterStudyQuestions(scoped, { topics, subtopics });
   const queue = profileState()[reviewFilter.value];
-  candidates = queue ? filtered.filter(({ id }) => queue.has(id)) : withoutAnswered(filtered);
+  candidates = filterByHistory(filtered, queue);
   byId('review-filter-note').hidden = !queue || !omitAnswered.checked;
   candidateCount = availableCount(candidates);
   byId('available-count').textContent = integer.format(candidateCount);
@@ -116,7 +117,8 @@ function updateScope() {
   updateExam();
 }
 
-function withoutAnswered(pool) {
+function filterByHistory(pool, reviewIds) {
+  if (reviewIds) return pool.filter(({ id }) => reviewIds.has(id));
   if (!omitAnswered.checked) return pool;
   const answered = profileState().answered;
   return pool.filter(({ id }) => !answered.has(id));
@@ -223,6 +225,11 @@ function selectedExam() {
   return exams[activity.value];
 }
 
+function planSelectedExam(exam, random) {
+  const errors = examOnlyErrors.checked ? profileState().errors : null;
+  return planExam(exam, filterByHistory(questions, errors), examOrigin.value, random);
+}
+
 function updateExam() {
   const exam = selectedExam();
   const replayStatus = byId('replay-status');
@@ -233,7 +240,8 @@ function updateExam() {
     return;
   }
 
-  const { total, questions: selected, distribution } = planExam(exam, withoutAnswered(questions), examOrigin.value);
+  byId('exam-review-note').hidden = !examOnlyErrors.checked || !omitAnswered.checked;
+  const { total, questions: selected, distribution } = planSelectedExam(exam);
   const count = selected.length;
   const missing = total - count;
   startExam.disabled = playAgain.disabled = count === 0;
@@ -258,7 +266,7 @@ function updateExam() {
   const distributionLabel = `${count} de ${total} questões do ${target}`;
   const summary = count
     ? `O simulado terá ${distributionLabel}.`
-    : 'Nenhuma questão disponível neste recorte.';
+    : examOnlyErrors.checked ? 'Nenhuma questão errada neste recorte.' : 'Nenhuma questão disponível neste recorte.';
   const notice = missing ? `${summary} ${shortage} para completar o ${target}.` : summary;
   byId('exam-status').textContent = notice;
   startExam.textContent = count ? `Iniciar simulado de ${countLabel}` : 'Iniciar simulado';
@@ -336,6 +344,7 @@ activity.addEventListener('change', () => {
 });
 examOrigin.addEventListener('change', updateExam);
 examFormat.addEventListener('change', updateExam);
+examOnlyErrors.addEventListener('change', updateExam);
 examCountdown.addEventListener('change', () => {
   examLimitInput.disabled = !examCountdown.checked;
   byId('exam-limit-field').hidden = !examCountdown.checked;
@@ -532,7 +541,8 @@ function beginRound(questionsInRound, scope, timing = null) {
   round = questionsInRound;
   answers = [];
   questionIndex = 0;
-  if (omitAnswered.checked && (isExam || !reviewFilter.value)) scope.add('Modo Sem Repetição');
+  const isReview = isExam ? examOnlyErrors.checked : Boolean(reviewFilter.value);
+  if (omitAnswered.checked && !isReview) scope.add('Modo Sem Repetição');
   byId('quiz-scope').textContent = [...scope].join(' › ');
   byId('quiz-mode').textContent = isExam ? 'Simulado' : 'Modo estudo';
   byId('quiz-timer').hidden = !isExam;
@@ -562,7 +572,7 @@ function beginStudyRound(size) {
 function beginExam() {
   const exam = selectedExam();
   if (!exam || startExam.disabled || !examForm.reportValidity()) return;
-  const plan = planExam(exam, withoutAnswered(questions), examOrigin.value, Math.random);
+  const plan = planSelectedExam(exam, Math.random);
   if (plan.questions.length === 0) {
     updateExam();
     return;
@@ -570,6 +580,7 @@ function beginExam() {
   const scope = new Set([exam.title, exam.notice]);
   if (exam.format) scope.add(exam.format);
   scope.add(examOrigin.selectedOptions[0].textContent);
+  if (examOnlyErrors.checked) scope.add('Só erradas');
   if (plan.questions.length < plan.total) scope.add(`${plan.questions.length} de ${plan.total} questões`);
   const limit = examCountdown.checked ? examLimitInput.valueAsNumber * 60_000 : null;
   beginRound(prepareRound(plan.questions), scope, { limit });

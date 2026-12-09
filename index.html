@@ -7,7 +7,7 @@
   <meta name="description" content="Treino para concursos com questões jurídicas da FAFIPA e correção imediata.">
   <title>FAFIPA Jurídico · Treino para concursos</title>
   <link rel="stylesheet" href="./styles.css?v=13">
-  <script type="module" src="./app.js?v=15"></script>
+  <script type="module" src="./app.js?v=16"></script>
 </head>
 <body>
   <header class="site-header">
@@ -273,6 +273,10 @@
                 <option value="original">Originais</option>
               </select>
             </div>
+          </div>
+          <div class="exam-option">
+            <label class="session-mode"><input id="exam-only-errors" type="checkbox" autocomplete="off"> Só erradas</label>
+            <p id="exam-review-note" class="performance-context" hidden>A revisão inclui questões já respondidas.</p>
           </div>
           <div class="exam-option">
             <label class="session-mode exam-countdown"><input id="exam-countdown" type="checkbox" autocomplete="off"> Usar cronômetro regressivo</label>
