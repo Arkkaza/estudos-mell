@@ -20,6 +20,7 @@ const setupForm = byId('setup-form');
 const examForm = byId('exam-form');
 const activity = byId('activity');
 const examOrigin = byId('exam-origin');
+const examImportance = byId('exam-importance');
 const examFormat = byId('exam-format');
 const examOnlyErrors = byId('exam-only-errors');
 const examCountdown = byId('exam-countdown');
@@ -27,6 +28,7 @@ const examLimitInput = byId('exam-limit');
 const startExam = byId('start-exam');
 const questionKind = byId('question-kind');
 const questionEducation = byId('question-education');
+const questionImportance = byId('question-importance');
 const discipline = byId('discipline');
 const topicSearch = byId('topic-search');
 const subtopicSearch = byId('subtopic-search');
@@ -147,6 +149,10 @@ function normalizeSearch(value) {
   return value.normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase('pt-BR');
 }
 
+function matchesImportance(question, importance) {
+  return !importance || normalizeSearch(question.importance || '') === importance;
+}
+
 function filterMatch(search) {
   const terms = normalizeSearch(search.value).trim().split(/\s+/).filter(Boolean);
   return (value) => {
@@ -223,7 +229,8 @@ function updateTopics(preserve = false) {
 function updateQuestionFilters() {
   eligibleQuestions = questions.filter((question) =>
     (!questionKind.value || question.kind === questionKind.value) &&
-    (!questionEducation.value || question.education === questionEducation.value),
+    (!questionEducation.value || question.education === questionEducation.value) &&
+    matchesImportance(question, questionImportance.value),
   );
   fillSelect(discipline, filterLabels(eligibleQuestions, 'discipline'), 'Todos', true);
   updateTopics(true);
@@ -236,7 +243,8 @@ function selectedExam() {
 
 function planSelectedExam(exam, random) {
   const errors = examOnlyErrors.checked ? profileState().errors : null;
-  return planExam(exam, filterByHistory(questions, errors), examOrigin.value, random);
+  const pool = questions.filter((question) => matchesImportance(question, examImportance.value));
+  return planExam(exam, filterByHistory(pool, errors), examOrigin.value, random);
 }
 
 function updateExam() {
@@ -293,6 +301,7 @@ function setQuantity(value) {
 
 questionKind.addEventListener('change', updateQuestionFilters);
 questionEducation.addEventListener('change', updateQuestionFilters);
+questionImportance.addEventListener('change', updateQuestionFilters);
 discipline.addEventListener('change', () => updateTopics());
 topicList.addEventListener('change', ({ target }) => {
   if (target.checked) topics.add(target.value);
@@ -322,7 +331,7 @@ for (const [search, list, render] of [
   });
 }
 clearFilters.addEventListener('click', () => {
-  questionKind.value = questionEducation.value = discipline.value = reviewFilter.value = '';
+  questionKind.value = questionEducation.value = questionImportance.value = discipline.value = reviewFilter.value = '';
   topics.clear();
   subtopics.clear();
   byId('topic-picker').open = byId('subtopic-picker').open = false;
@@ -365,6 +374,7 @@ activity.addEventListener('change', () => {
   updateExam();
 });
 examOrigin.addEventListener('change', updateExam);
+examImportance.addEventListener('change', updateExam);
 examFormat.addEventListener('change', updateExam);
 examOnlyErrors.addEventListener('change', updateExam);
 examCountdown.addEventListener('change', () => {
@@ -587,6 +597,7 @@ function beginStudyRound(size) {
   if (selectedSubtopics.length > 1) scope.add(`${selectedSubtopics.length} subtemas`);
   if (questionKind.value) scope.add(questionKind.selectedOptions[0].textContent);
   if (questionEducation.value) scope.add(`Nível ${questionEducation.selectedOptions[0].textContent}`);
+  if (questionImportance.value) scope.add(questionImportance.selectedOptions[0].textContent);
   if (reviewFilter.value) scope.add(reviewFilter.selectedOptions[0].textContent);
   beginRound(createRound(candidates, size), scope);
 }
@@ -602,6 +613,7 @@ function beginExam() {
   const scope = new Set([exam.title, exam.notice]);
   if (exam.format) scope.add(exam.format);
   scope.add(examOrigin.selectedOptions[0].textContent);
+  if (examImportance.value) scope.add(examImportance.selectedOptions[0].textContent);
   if (examOnlyErrors.checked) scope.add('Só erradas');
   if (plan.questions.length < plan.total) scope.add(`${plan.questions.length} de ${plan.total} questões`);
   const limit = examCountdown.checked ? examLimitInput.valueAsNumber * 60_000 : null;
@@ -831,7 +843,7 @@ async function loadBank() {
       kind: question.kind ?? (/^questões inéditas\b/iu.test(question.source?.exam || '') ? 'unpublished' : 'original'),
     }));
     const disciplines = filterLabels(questions, 'discipline');
-    activity.disabled = clearFilters.disabled = questionKind.disabled = questionEducation.disabled =
+    activity.disabled = clearFilters.disabled = questionKind.disabled = questionEducation.disabled = questionImportance.disabled =
       reviewFilter.disabled = questions.length === 0;
     updateQuestionFilters();
     byId('bank-count').textContent = integer.format(questions.length);

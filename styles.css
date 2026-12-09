@@ -121,7 +121,6 @@ button:disabled, select:disabled, input:disabled { cursor: default; }
 .filters-heading .button { min-height: 2.45rem; padding: .45rem .7rem; font-size: .84rem; }
 .filters-intro p { margin-top: .45rem; color: var(--muted); }
 .filter-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; margin-top: 1.4rem; }
-.discipline-field { grid-column: 1 / -1; }
 .form-field { min-width: 0; }
 .form-field label, .size-settings label { display: block; font-size: .9rem; font-weight: 700; margin-bottom: .42rem; }
 .filter-picker {

@@ -6,8 +6,8 @@
   <meta name="theme-color" content="#f4f3ed">
   <meta name="description" content="Treino para concursos com questões jurídicas da FAFIPA e correção imediata.">
   <title>FAFIPA Jurídico · Treino para concursos</title>
-  <link rel="stylesheet" href="./styles.css?v=13">
-  <script type="module" src="./app.js?v=17"></script>
+  <link rel="stylesheet" href="./styles.css?v=14">
+  <script type="module" src="./app.js?v=18"></script>
 </head>
 <body>
   <header class="site-header">
@@ -180,7 +180,16 @@
                 </select>
               </div>
             </div>
-            <div class="form-field discipline-field">
+            <div class="form-field">
+              <label for="question-importance">Importância</label>
+              <div class="select-wrap">
+                <select id="question-importance" name="importancia" disabled>
+                  <option value="">Todos</option>
+                  <option value="critica">Críticas</option>
+                </select>
+              </div>
+            </div>
+            <div class="form-field">
               <label for="discipline">Ramo do Direito</label>
               <div class="select-wrap">
                 <select id="discipline" name="disciplina" disabled>
@@ -272,6 +281,17 @@
                 <option value="unpublished">Inéditas</option>
                 <option value="original">Originais</option>
               </select>
+            </div>
+          </div>
+          <div class="exam-option">
+            <div class="form-field">
+              <label for="exam-importance">Importância</label>
+              <div class="select-wrap">
+                <select id="exam-importance">
+                  <option value="">Todos</option>
+                  <option value="critica">Críticas</option>
+                </select>
+              </div>
             </div>
           </div>
           <div class="exam-option">
