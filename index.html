@@ -6,8 +6,8 @@
   <meta name="theme-color" content="#f4f3ed">
   <meta name="description" content="Treino para concursos com questões jurídicas da FAFIPA e correção imediata.">
   <title>FAFIPA Jurídico · Treino para concursos</title>
-  <link rel="stylesheet" href="./styles.css?v=10">
-  <script type="module" src="./app.js?v=12"></script>
+  <link rel="stylesheet" href="./styles.css?v=11">
+  <script type="module" src="./app.js?v=13"></script>
 </head>
 <body>
   <header class="site-header">
@@ -242,7 +242,16 @@
         </section>
         <section class="panel round-panel" aria-labelledby="exam-round-title">
           <h2 id="exam-round-title">Seu simulado</h2>
-          <div class="form-field exam-origin">
+          <div id="exam-format-field" class="form-field exam-option" hidden>
+            <label for="exam-format">Formato do simulado</label>
+            <div class="select-wrap">
+              <select id="exam-format">
+                <option value="complete">Completo</option>
+                <option value="essential">Núcleo Essencial</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-field exam-option">
             <label for="exam-origin">Origem das questões do simulado</label>
             <div class="select-wrap">
               <select id="exam-origin">
@@ -266,7 +275,10 @@
       <section class="progress-panel" aria-label="Andamento da rodada">
         <div class="progress-meta">
           <p id="quiz-scope"></p>
-          <p id="progress-text"></p>
+          <div class="progress-details">
+            <p id="progress-text"></p>
+            <p id="quiz-timer" hidden>Tempo decorrido <strong id="quiz-time" role="timer">00:00:00</strong></p>
+          </div>
         </div>
         <progress id="round-progress" value="0" max="1" aria-label="Progresso da rodada"></progress>
       </section>
@@ -316,6 +328,7 @@
         <p class="eyebrow result-eyebrow">Resultado</p>
         <h1 id="result-title" tabindex="-1">Rodada concluída</h1>
         <p id="result-total"></p>
+        <p id="result-timer" hidden>Tempo total <strong id="result-time"></strong></p>
         <dl class="result-stats">
           <div class="result-stat">
             <dt>Acertos</dt>

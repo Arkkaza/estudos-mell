@@ -8,7 +8,7 @@ import {
   prepareRound,
   summarize,
 } from './game.js?v=10';
-import { exams, planExam } from './exams.js?v=12';
+import { exams, pgmEssentialExam, planExam } from './exams.js?v=13';
 import { setProfileControlsLocked } from './performance.js?v=8';
 import { onProfileProgressChange, profileState, recordPerformance, resetProfileProgress } from './profiles.js?v=7';
 
@@ -20,6 +20,7 @@ const setupForm = byId('setup-form');
 const examForm = byId('exam-form');
 const activity = byId('activity');
 const examOrigin = byId('exam-origin');
+const examFormat = byId('exam-format');
 const startExam = byId('start-exam');
 const questionKind = byId('question-kind');
 const questionEducation = byId('question-education');
@@ -41,6 +42,7 @@ const playAgain = byId('play-again');
 const questionCard = byId('question-card');
 const questionTitle = byId('question-title');
 const roundProgress = byId('round-progress');
+const quizTime = byId('quiz-time');
 const optionsField = byId('options');
 const optionList = byId('option-list');
 const feedback = byId('feedback');
@@ -64,6 +66,9 @@ let questionIndex = 0;
 let answers = [];
 let selectedId = '';
 let activeProfileId = profileState().active.id;
+let examStartedAt = null;
+let examElapsed = null;
+let examInterval;
 
 function fillSelect(select, values, placeholder, preserve = false) {
   const previous = select.value;
@@ -201,8 +206,13 @@ function updateQuestionFilters() {
   updateTopics(true);
 }
 
+function selectedExam() {
+  if (activity.value === 'pgm' && examFormat.value === 'essential') return pgmEssentialExam;
+  return exams[activity.value];
+}
+
 function updateExam() {
-  const exam = exams[activity.value];
+  const exam = selectedExam();
   const replayStatus = byId('replay-status');
   if (!exam) {
     playAgain.disabled = candidateCount === 0;
@@ -232,15 +242,17 @@ function updateExam() {
 
   const countLabel = count === 1 ? '1 questão' : `${count} questões`;
   const shortage = missing === 1 ? 'Falta 1 questão' : `Faltam ${missing} questões`;
+  const target = exam.format || 'edital';
+  const distributionLabel = `${count} de ${total} questões do ${target}`;
   const summary = count
-    ? `O simulado terá ${count} de ${total} questões do edital.`
+    ? `O simulado terá ${distributionLabel}.`
     : 'Nenhuma questão disponível neste recorte.';
-  const notice = missing ? `${summary} ${shortage} para completar o edital.` : summary;
+  const notice = missing ? `${summary} ${shortage} para completar o ${target}.` : summary;
   byId('exam-status').textContent = notice;
   startExam.textContent = count ? `Iniciar simulado de ${countLabel}` : 'Iniciar simulado';
   replayStatus.hidden = missing === 0;
   replayStatus.textContent = count
-    ? `O próximo simulado terá ${count} de ${total} questões do edital. ${shortage}.`
+    ? `O próximo simulado terá ${distributionLabel}. ${shortage}.`
     : notice;
 }
 
@@ -301,9 +313,11 @@ resetAnswered.addEventListener('click', async () => {
 activity.addEventListener('change', () => {
   setupForm.hidden = Boolean(activity.value);
   examForm.hidden = !activity.value;
+  byId('exam-format-field').hidden = activity.value !== 'pgm';
   updateExam();
 });
 examOrigin.addEventListener('change', updateExam);
+examFormat.addEventListener('change', updateExam);
 onProfileProgressChange(() => {
   const { active } = profileState();
   if (activeProfileId !== active.id && !resultView.hidden) showSetup();
@@ -331,6 +345,7 @@ function showView(view, heading) {
 }
 
 function showSetup() {
+  stopExamTimer();
   round = [];
   answers = [];
   showView(setupView, byId('setup-title'));
@@ -339,6 +354,18 @@ function showSetup() {
 function setOptionalText(element, content) {
   element.textContent = content;
   element.hidden = !content;
+}
+
+function formatDuration(milliseconds) {
+  const seconds = Math.floor(milliseconds / 1000);
+  return [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60]
+    .map((part) => String(part).padStart(2, '0'))
+    .join(':');
+}
+
+function stopExamTimer() {
+  window.clearInterval(examInterval);
+  examStartedAt = null;
 }
 
 function compactLineBreaks(text) {
@@ -424,15 +451,25 @@ function renderQuestion() {
   nextQuestion.textContent = questionIndex + 1 === round.length ? 'Ver resultado' : 'Próxima questão';
 }
 
-function beginRound(questionsInRound, scope) {
+function beginRound(questionsInRound, scope, isExam = false) {
+  examElapsed = null;
   round = questionsInRound;
   answers = [];
   questionIndex = 0;
   if (omitAnswered.checked) scope.add('Modo Sem Repetição');
   byId('quiz-scope').textContent = [...scope].join(' › ');
-  byId('quiz-mode').textContent = activity.value ? 'Simulado' : 'Modo estudo';
+  byId('quiz-mode').textContent = isExam ? 'Simulado' : 'Modo estudo';
+  byId('quiz-timer').hidden = !isExam;
+  quizTime.textContent = formatDuration(0);
   renderQuestion();
   showView(quizView, questionTitle);
+  if (isExam) {
+    examStartedAt = performance.now();
+    examInterval = window.setInterval(() => {
+      const display = formatDuration(performance.now() - examStartedAt);
+      if (quizTime.textContent !== display) quizTime.textContent = display;
+    }, 250);
+  }
 }
 
 function beginStudyRound(size) {
@@ -448,16 +485,18 @@ function beginStudyRound(size) {
 }
 
 function beginExam() {
-  const exam = exams[activity.value];
+  const exam = selectedExam();
   if (!exam || startExam.disabled) return;
   const plan = planExam(exam, withoutAnswered(questions), examOrigin.value, Math.random);
   if (plan.questions.length === 0) {
     updateExam();
     return;
   }
-  const scope = new Set([exam.title, exam.notice, examOrigin.selectedOptions[0].textContent]);
-  if (plan.questions.length < plan.total) scope.add(`${plan.questions.length} de ${plan.total} questões do edital`);
-  beginRound(prepareRound(plan.questions), scope);
+  const scope = new Set([exam.title, exam.notice]);
+  if (exam.format) scope.add(exam.format);
+  scope.add(examOrigin.selectedOptions[0].textContent);
+  if (plan.questions.length < plan.total) scope.add(`${plan.questions.length} de ${plan.total} questões`);
+  beginRound(prepareRound(plan.questions), scope, true);
 }
 
 setupForm.addEventListener('submit', (event) => {
@@ -520,6 +559,11 @@ confirmAnswer.addEventListener('click', async () => {
   if (!answer) return;
 
   answers.push(answer);
+  if (examStartedAt !== null && answers.length === round.length) {
+    examElapsed = performance.now() - examStartedAt;
+    stopExamTimer();
+    quizTime.textContent = formatDuration(examElapsed);
+  }
   optionsField.disabled = true;
   confirmAnswer.disabled = true;
   const saved = testMode.checked ? null : recordPerformance(question, answer.isCorrect);
@@ -558,6 +602,8 @@ function showResult() {
   byId('result-percent').textContent = percent.format(result.percentage);
   const noun = answers.length === 1 ? 'questão' : 'questões';
   byId('result-total').textContent = `Você respondeu ${integer.format(answers.length)} ${noun}.`;
+  byId('result-timer').hidden = examElapsed === null;
+  byId('result-time').textContent = examElapsed === null ? '' : formatDuration(examElapsed);
   showView(resultView, byId('result-title'));
 }
 

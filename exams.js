@@ -31,6 +31,16 @@ function agentSpecifics(question) {
 }
 
 // As cotas são as das provas objetivas, conforme as tabelas 10.1.1 dos editais retificados.
+const pgmEssentialSubjects = [
+  ['Direito Administrativo', 19, disciplines('Direito Administrativo')],
+  ['Direito Constitucional', 17, disciplines('Direito Constitucional')],
+  ['Direito Tributário, Processo Tributário e Direito Financeiro', 17,
+    disciplines('Direito Tributário', 'Direito Processual Tributário', 'Processo Tributário', 'Direito Financeiro')],
+  ['Direito Processual Civil', 17, disciplines('Direito Processual Civil')],
+  ['Direito Urbanístico e Ambiental', 8, disciplines('Direito Urbanístico', 'Direito Ambiental')],
+  ['Direito Civil', 8, disciplines('Direito Civil')],
+];
+
 export const exams = {
   pgm: {
     title: 'Procurador do Município · PGM Curitiba',
@@ -38,13 +48,7 @@ export const exams = {
     url: 'https://concursos.curitiba.pr.gov.br/documento/00/0/2026/6/302/1/1',
     accepts: ({ education, kind }) => education === 'superior' || (!education && kind === 'original'),
     subjects: [
-      ['Direito Administrativo', 19, disciplines('Direito Administrativo')],
-      ['Direito Constitucional', 17, disciplines('Direito Constitucional')],
-      ['Direito Tributário, Processo Tributário e Direito Financeiro', 17,
-        disciplines('Direito Tributário', 'Direito Processual Tributário', 'Processo Tributário', 'Direito Financeiro')],
-      ['Direito Processual Civil', 17, disciplines('Direito Processual Civil')],
-      ['Direito Urbanístico e Ambiental', 8, disciplines('Direito Urbanístico', 'Direito Ambiental')],
-      ['Direito Civil', 8, disciplines('Direito Civil')],
+      ...pgmEssentialSubjects,
       ['Direito do Trabalho e Processual do Trabalho', 6, disciplines('Direito do Trabalho', 'Direito Processual do Trabalho')],
       ['Direito Previdenciário', 3, disciplines('Direito Previdenciário')],
       ['Direito Empresarial', 3, disciplines('Direito Empresarial')],
@@ -64,6 +68,12 @@ export const exams = {
       ['Conhecimentos Específicos', 20, agentSpecifics],
     ],
   },
+};
+
+export const pgmEssentialExam = {
+  ...exams.pgm,
+  format: 'Núcleo Essencial',
+  subjects: pgmEssentialSubjects,
 };
 
 export function planExam(exam, questions, origin = '', random) {
