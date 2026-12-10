@@ -688,7 +688,7 @@ function renderFeedbackExplanations(question, prefix = 'feedback') {
   element('teacher-unavailable').hidden = Boolean(explanation);
   element('teacher-text').textContent = compactLineBreaks(explanation);
 
-  const citesLetters = /\b(?:[Aa]lternativa|[Oo]pção|[Ll]etra)\s+["“‘'(]?[A-Z]\b|^[A-Z][.)]\s/m.test(justification);
+  const citesLetters = /\b(?:[Aa]lternativa|[Oo]pção|[Ll]etra)\s+["“‘'(]?[A-Z]\b|^[A-Z](?:[.)]\s|\s+[–—]\s)/m.test(justification);
   const lettersMoved = (Boolean(explanation) || citesLetters)
     && question.options.some(({ letter, originalLetter }) => letter !== originalLetter);
   element('letter-map').hidden = !lettersMoved;
