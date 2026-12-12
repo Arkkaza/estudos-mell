@@ -477,6 +477,10 @@ progress::-moz-progress-bar { background: var(--pine); border-radius: 9rem; }
 .teacher-explanation-status, .feedback-letter-map { color: var(--muted); font-size: .875rem; }
 .feedback-letter-map { display: flex; flex-wrap: wrap; gap: .15rem .6rem; margin-top: .65rem; }
 .question-actions { margin-top: 1.3rem; justify-content: end; }
+.consult-material { width: 100%; margin-top: .75rem; }
+.resource-section { margin-top: 1rem; }
+.resource-section h3 { font-size: 1rem; margin-bottom: .35rem; }
+.resource-section a { text-decoration: underline; }
 .question-review-actions { display: flex; flex-wrap: wrap; gap: .45rem; margin-inline-end: auto; font-size: .85rem; }
 .question-review-actions .button { min-height: 2.5rem; padding: .38rem .6rem; }
 .question-review-actions .button[aria-pressed='true'] { background: var(--mint); }
@@ -621,7 +625,7 @@ html { scroll-padding-top: 9.75rem; }
   inset: 0 0 0 var(--accuracy);
   background: #fffefabb;
 }
-#performance-dialog, #profile-create-dialog, #answer-review-dialog {
+#performance-dialog, #profile-create-dialog, #answer-review-dialog, #material-dialog {
   width: min(40rem, calc(100% - 2rem));
   max-height: calc(100dvh - 2rem);
   padding: clamp(1rem, 4vw, 2rem);
@@ -631,8 +635,8 @@ html { scroll-padding-top: 9.75rem; }
   color: var(--ink);
 }
 #profile-create-dialog { width: min(26rem, calc(100% - 2rem)); }
-#answer-review-dialog { width: min(48rem, calc(100% - 2rem)); }
-#performance-dialog::backdrop, #profile-create-dialog::backdrop, #answer-review-dialog::backdrop { background: #172b24a3; }
+#answer-review-dialog, #material-dialog { width: min(48rem, calc(100% - 2rem)); }
+#performance-dialog::backdrop, #profile-create-dialog::backdrop, #answer-review-dialog::backdrop, #material-dialog::backdrop { background: #172b24a3; }
 .performance-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .6rem; }
 .performance-heading h2 { font: 400 clamp(1.55rem, 5vw, 2.2rem)/1.12 var(--serif); }
 .performance-context { color: var(--muted); margin-top: .65rem; }

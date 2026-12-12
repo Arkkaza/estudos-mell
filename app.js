@@ -738,6 +738,36 @@ document.addEventListener('keydown', (event) => {
   option.focus({ preventScroll: true });
 });
 
+function renderResource(id, value) {
+  const container = byId(id);
+  byId(`${id}-section`).hidden = !value;
+  container.replaceChildren();
+  if (!value) return;
+
+  const links = /\[([^\]\n]+)\]\((https?:\/\/[^\s()]+)\)|(https?:\/\/[^\s<>]+[^\s<>.,;:!?)\]])/gi;
+  let cursor = 0;
+  for (const match of value.matchAll(links)) {
+    container.append(value.slice(cursor, match.index));
+    const link = document.createElement('a');
+    link.href = match[2] ?? match[3];
+    link.textContent = match[1] ?? match[3];
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    container.append(link);
+    cursor = match.index + match[0].length;
+  }
+  container.append(value.slice(cursor));
+}
+
+byId('consult-material').addEventListener('click', () => {
+  const question = round[questionIndex];
+  if (!question) return;
+  renderResource('legal-reference', question.legalReference);
+  renderResource('pertinent-material', question.pertinentMaterial);
+  byId('material-empty').hidden = Boolean(question.legalReference || question.pertinentMaterial);
+  byId('material-dialog').showModal();
+});
+
 function renderFeedbackExplanations(question, prefix = 'feedback') {
   const element = (suffix) => byId(`${prefix}-${suffix}`);
   const justification = question.justification || '';

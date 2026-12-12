@@ -6,8 +6,8 @@
   <meta name="theme-color" content="#f4f3ed">
   <meta name="description" content="Treino para concursos com questões jurídicas da FAFIPA e correção imediata.">
   <title>FAFIPA Jurídico · Treino para concursos</title>
-  <link rel="stylesheet" href="./styles.css?v=16">
-  <script type="module" src="./app.js?v=22"></script>
+  <link rel="stylesheet" href="./styles.css?v=17">
+  <script type="module" src="./app.js?v=23"></script>
 </head>
 <body>
   <header class="site-header">
@@ -394,6 +394,7 @@
           <button id="confirm-answer" class="button button-primary" type="button" aria-keyshortcuts="Enter" disabled>Confirmar resposta</button>
           <button id="next-question" class="button button-secondary" type="button" aria-keyshortcuts="ArrowRight" disabled>Próxima questão</button>
         </div>
+        <button id="consult-material" class="button button-secondary consult-material" type="button" aria-haspopup="dialog">Consultar legislação e material pertinente</button>
       </article>
     </div>
 
@@ -432,6 +433,22 @@
       </section>
     </div>
   </main>
+
+  <dialog id="material-dialog" aria-labelledby="material-title">
+    <div class="performance-heading">
+      <h2 id="material-title">Legislação e material pertinente</h2>
+      <form method="dialog"><button type="submit" class="button button-secondary" autofocus>Fechar</button></form>
+    </div>
+    <section class="resource-section" id="legal-reference-section" aria-labelledby="legal-reference-title" hidden>
+      <h3 id="legal-reference-title">Legislação e referências</h3>
+      <p id="legal-reference" class="question-copy"></p>
+    </section>
+    <section class="resource-section" id="pertinent-material-section" aria-labelledby="pertinent-material-title" hidden>
+      <h3 id="pertinent-material-title">Material Pertinente</h3>
+      <p id="pertinent-material" class="question-copy"></p>
+    </section>
+    <p id="material-empty" class="performance-context" hidden>Esta questão ainda não tem referências ou material cadastrados.</p>
+  </dialog>
 
   <dialog id="answer-review-dialog" aria-labelledby="review-title">
     <div class="performance-heading">
