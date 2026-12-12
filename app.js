@@ -12,6 +12,8 @@ import { exams, pgmEssentialExam, planExam } from './exams.js?v=15';
 import { setProfileControlsLocked } from './performance.js?v=10';
 import { onProfileProgressChange, profileState, recordPerformance, resetProfileProgress, setReviewMark, toggleReadequationMark } from './profiles.js?v=9';
 
+import { accuracy, reviewGroups, reviewSuggestions, selectReviewQuestions } from './study-review.js?v=1';
+
 const byId = (id) => document.getElementById(id);
 const setupView = byId('setup-view');
 const quizView = byId('quiz-view');
@@ -35,6 +37,9 @@ const subtopicSearch = byId('subtopic-search');
 const topicList = byId('topic-list');
 const subtopicList = byId('subtopic-list');
 const clearFilters = byId('clear-filters');
+const roundSelection = byId('round-selection');
+const reviewList = byId('review-suggestions');
+const reviewStatus = byId('review-suggestion-status');
 const reviewFilter = byId('review-filter');
 const downloadReadequationIds = byId('download-readequation-ids');
 const quantity = byId('round-size');
@@ -73,6 +78,7 @@ let questions = [];
 let eligibleQuestions = [];
 let candidates = [];
 let candidateCount = 0;
+let reviewLevels;
 let preferredQuantity = Number(quantity.value);
 let round = [];
 let questionIndex = 0;
@@ -114,6 +120,8 @@ function updateScope() {
   downloadReadequationIds.hidden = reviewFilter.value !== 'readequationMarks';
   downloadReadequationIds.disabled = state.readequationMarks.size === 0;
   candidates = filterByHistory(filtered, queue);
+  reviewLevels = reviewGroups(filtered, state);
+  renderReviewSuggestions();
   byId('review-filter-note').hidden = !queue || !omitAnswered.checked;
   candidateCount = availableCount(candidates);
   byId('available-count').textContent = integer.format(candidateCount);
@@ -123,6 +131,25 @@ function updateScope() {
   quantity.value = String(Math.min(preferredQuantity, candidateCount));
   refreshQuantityButtons();
   updateExam();
+}
+
+function renderReviewSuggestions() {
+  const labels = ['Matéria', 'Tema', 'Subtema'];
+  const suggestions = reviewSuggestions(reviewLevels);
+  reviewList.replaceChildren(...suggestions.flatMap((group, depth) => {
+    if (!group) return [];
+    const item = document.createElement('li');
+    const { path, wrong } = group;
+    const detail = wrong
+      ? `${integer.format(wrong)} ${wrong === 1 ? 'erro' : 'erros'} · ${percent.format(accuracy(group))} de acerto`
+      : 'Sem respostas';
+    item.textContent = `${labels[depth]} · ${path.join(' › ')} · ${detail}`;
+    return [item];
+  }));
+  reviewStatus.hidden = reviewList.childElementCount > 0;
+  reviewStatus.textContent = reviewLevels[0].size
+    ? 'Neste recorte, o histórico não aponta erros nem assuntos sem respostas.'
+    : 'Nenhuma questão neste recorte.';
 }
 
 function filterByHistory(pool, reviewIds) {
@@ -628,6 +655,11 @@ function beginStudyRound(size) {
   if (questionEducation.value) scope.add(`Nível ${questionEducation.selectedOptions[0].textContent}`);
   if (questionImportance.value) scope.add(questionImportance.selectedOptions[0].textContent);
   if (reviewFilter.value) scope.add(reviewFilter.selectedOptions[0].textContent);
+  if (roundSelection.value === 'performance') {
+    scope.add('Revisão por desempenho');
+    beginRound(prepareRound(selectReviewQuestions(candidates, size, reviewLevels)), scope);
+    return;
+  }
   beginRound(createRound(candidates, size), scope);
 }
 

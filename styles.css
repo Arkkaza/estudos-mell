@@ -237,6 +237,10 @@ select:not(:disabled):hover { border-color: #758d7e; }
 .availability span { color: #354d41; font-size: .9rem; }
 .size-settings { margin-block: .9rem 1.05rem; }
 .review-field { margin-top: .85rem; }
+.review-suggestions { margin-top: 1rem; }
+.review-suggestions h3 { font-size: 1rem; }
+.review-suggestions ul { padding-inline-start: 1.2rem; margin-block: .4rem 0; }
+.review-suggestions li + li { margin-top: .3rem; }
 .size-picker { display: flex; flex-wrap: wrap; gap: .55rem .8rem; }
 .stepper { display: inline-flex; align-items: stretch; border: 1px solid #cdd5ca; border-radius: .5rem; }
 .stepper button {

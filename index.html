@@ -6,8 +6,8 @@
   <meta name="theme-color" content="#f4f3ed">
   <meta name="description" content="Treino para concursos com questões jurídicas da FAFIPA e correção imediata.">
   <title>FAFIPA Jurídico · Treino para concursos</title>
-  <link rel="stylesheet" href="./styles.css?v=14">
-  <script type="module" src="./app.js?v=20"></script>
+  <link rel="stylesheet" href="./styles.css?v=15">
+  <script type="module" src="./app.js?v=21"></script>
 </head>
 <body>
   <header class="site-header">
@@ -230,6 +230,20 @@
             <button id="download-readequation-ids" class="button button-secondary" type="button" hidden>Baixar IDs para readequação</button>
             <p id="review-filter-note" class="performance-context" hidden>As rodadas de revisão incluem questões já respondidas.</p>
           </div>
+          <div class="form-field review-field">
+            <label for="round-selection">Seleção de questões</label>
+            <div class="select-wrap">
+              <select id="round-selection">
+                <option value="random">Aleatória</option>
+                <option value="performance">Revisão por desempenho</option>
+              </select>
+            </div>
+          </div>
+          <section class="review-suggestions" aria-labelledby="review-suggestion-title" aria-live="polite">
+            <h3 id="review-suggestion-title">Sugestões de revisão</h3>
+            <ul id="review-suggestions"></ul>
+            <p id="review-suggestion-status" class="performance-context"></p>
+          </section>
           <div class="availability" role="status" aria-live="polite" aria-atomic="true">
             <strong id="available-count">0</strong>
             <span id="available-label">questões disponíveis</span>
