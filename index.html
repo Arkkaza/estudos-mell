@@ -6,8 +6,8 @@
   <meta name="theme-color" content="#f4f3ed">
   <meta name="description" content="Treino para concursos com questões jurídicas da FAFIPA e correção imediata.">
   <title>FAFIPA Jurídico · Treino para concursos</title>
-  <link rel="stylesheet" href="./styles.css?v=17">
-  <script type="module" src="./app.js?v=23"></script>
+  <link rel="stylesheet" href="./styles.css?v=18">
+  <script type="module" src="./app.js?v=24"></script>
 </head>
 <body>
   <header class="site-header">
@@ -243,9 +243,22 @@
               <select id="round-selection">
                 <option value="random">Aleatória</option>
                 <option value="performance">Revisão por desempenho</option>
+                <option value="spaced">Revisões de hoje</option>
               </select>
             </div>
           </div>
+          <p id="spaced-status" class="performance-context" role="status" hidden></p>
+          <details class="study-options">
+            <summary>Opções de estudo</summary>
+            <label><input id="schedule-reviews" type="checkbox" autocomplete="off"> Agendar revisões espaçadas nesta rodada</label>
+            <label><input id="track-error-reasons" type="checkbox" autocomplete="off"> Registrar motivo dos erros nesta rodada</label>
+            <label><input id="recall-mode" type="checkbox" autocomplete="off"> Tentar lembrar antes de ver as alternativas</label>
+            <div class="form-field">
+              <label for="reason-filter">Selecionar por motivo do erro</label>
+              <div class="select-wrap"><select id="reason-filter"><option value="">Todos</option></select></div>
+            </div>
+            <button id="open-coverage" class="button button-secondary" type="button" aria-haspopup="dialog">Mapa de cobertura do edital</button>
+          </details>
           <section class="review-suggestions" aria-labelledby="review-suggestion-title" aria-live="polite">
             <h3 id="review-suggestion-title">Sugestões de revisão</h3>
             <ul id="review-suggestions"></ul>
@@ -362,11 +375,12 @@
           <div id="question-stem" class="question-stem question-copy"></div>
           <div id="question-statements" class="question-statements" hidden></div>
         </div>
+        <button id="reveal-options" class="button button-secondary" type="button" aria-controls="options" hidden>Mostrar alternativas</button>
         <fieldset id="options">
           <legend>Alternativas</legend>
           <div id="option-list" class="option-list"></div>
         </fieldset>
-        <p class="keyboard-hints"><kbd>A–E</kbd> ou <kbd>1–5</kbd> para selecionar · <kbd>Enter</kbd> para confirmar · <kbd>→</kbd> para avançar</p>
+        <p id="answer-shortcuts" class="keyboard-hints"><kbd>A–E</kbd> ou <kbd>1–5</kbd> para selecionar · <kbd>Enter</kbd> para confirmar · <kbd>→</kbd> para avançar</p>
         <section id="feedback" class="feedback" aria-live="polite" aria-atomic="true" tabindex="-1" hidden>
           <p id="feedback-status" class="feedback-status"></p>
           <h2 id="feedback-key" class="feedback-key"></h2>
@@ -383,6 +397,10 @@
             <h3 id="feedback-teacher-title">Explicação do professor</h3>
             <p id="feedback-teacher-text" class="question-copy"></p>
           </section>
+          <div class="form-field feedback-explanation" id="error-reason-field" hidden>
+            <label for="error-reason">Motivo do erro (opcional)</label>
+            <div class="select-wrap"><select id="error-reason"><option value="">Sem registro</option></select></div>
+          </div>
           <p id="feedback-teacher-unavailable" class="teacher-explanation-status" hidden>Explicação do professor indisponível na planilha.</p>
         </section>
         <div class="question-actions">
@@ -433,6 +451,20 @@
       </section>
     </div>
   </main>
+
+  <dialog id="coverage-dialog" aria-labelledby="coverage-title">
+    <div class="performance-heading">
+      <h2 id="coverage-title">Mapa de cobertura do edital</h2>
+      <form method="dialog"><button type="submit" class="button button-secondary" autofocus>Fechar</button></form>
+    </div>
+    <div class="form-field">
+      <label for="coverage-exam">Edital</label>
+      <div class="select-wrap"><select id="coverage-exam"></select></div>
+    </div>
+    <p id="coverage-scope" class="performance-context"></p>
+    <p class="performance-context">Os temas e subtemas seguem a classificação do banco. Ausências no programa que não tenham categoria própria na base podem não aparecer.</p>
+    <div id="coverage-list"></div>
+  </dialog>
 
   <dialog id="material-dialog" aria-labelledby="material-title">
     <div class="performance-heading">

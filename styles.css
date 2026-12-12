@@ -237,6 +237,14 @@ select:not(:disabled):hover { border-color: #758d7e; }
 .availability span { color: #354d41; font-size: .9rem; }
 .size-settings { margin-block: .9rem 1.05rem; }
 .review-field { margin-top: .85rem; }
+.study-options { margin-top: .85rem; }
+.study-options summary, .coverage-branch summary { cursor: pointer; font-weight: 600; }
+.study-options > label { display: block; margin-top: .55rem; }
+.study-options > .form-field, .study-options > button { margin-top: .75rem; }
+.coverage-branch { margin: .55rem 0; }
+.coverage-branch > .coverage-branch, .coverage-leaf { margin-inline-start: .9rem; }
+.coverage-leaf { margin-block: .4rem; }
+#reveal-options { margin-block: .85rem; }
 .review-suggestions { margin-top: 1rem; }
 .review-suggestions h3 { font-size: 1rem; }
 .review-suggestions ul { padding-inline-start: 1.2rem; margin-block: .4rem 0; }
@@ -625,7 +633,7 @@ html { scroll-padding-top: 9.75rem; }
   inset: 0 0 0 var(--accuracy);
   background: #fffefabb;
 }
-#performance-dialog, #profile-create-dialog, #answer-review-dialog, #material-dialog {
+#performance-dialog, #profile-create-dialog, #answer-review-dialog, #material-dialog, #coverage-dialog {
   width: min(40rem, calc(100% - 2rem));
   max-height: calc(100dvh - 2rem);
   padding: clamp(1rem, 4vw, 2rem);
@@ -635,8 +643,8 @@ html { scroll-padding-top: 9.75rem; }
   color: var(--ink);
 }
 #profile-create-dialog { width: min(26rem, calc(100% - 2rem)); }
-#answer-review-dialog, #material-dialog { width: min(48rem, calc(100% - 2rem)); }
-#performance-dialog::backdrop, #profile-create-dialog::backdrop, #answer-review-dialog::backdrop, #material-dialog::backdrop { background: #172b24a3; }
+#answer-review-dialog, #material-dialog, #coverage-dialog { width: min(48rem, calc(100% - 2rem)); }
+#performance-dialog::backdrop, #profile-create-dialog::backdrop, #answer-review-dialog::backdrop, #material-dialog::backdrop, #coverage-dialog::backdrop { background: #172b24a3; }
 .performance-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .6rem; }
 .performance-heading h2 { font: 400 clamp(1.55rem, 5vw, 2.2rem)/1.12 var(--serif); }
 .performance-context { color: var(--muted); margin-top: .65rem; }

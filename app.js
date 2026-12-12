@@ -9,10 +9,12 @@ import {
   summarize,
 } from './game.js?v=10';
 import { exams, pgmEssentialExam, planExam } from './exams.js?v=15';
-import { setProfileControlsLocked } from './performance.js?v=11';
-import { onProfileProgressChange, profileState, recordPerformance, resetProfileProgress, setReviewMark, toggleReadequationMark } from './profiles.js?v=10';
+import { setProfileControlsLocked } from './performance.js?v=12';
+import { onProfileProgressChange, profileState, recordPerformance, resetProfileProgress, setErrorReason, setReviewMark, toggleReadequationMark } from './profiles.js?v=11';
 
 import { accuracy, reviewGroups, reviewSuggestions, selectReviewQuestions } from './study-review.js?v=1';
+
+import { coverageTree, dueReviews, errorReasons, reviewRound } from './study-tools.js?v=1';
 
 const byId = (id) => document.getElementById(id);
 const setupView = byId('setup-view');
@@ -38,6 +40,16 @@ const topicList = byId('topic-list');
 const subtopicList = byId('subtopic-list');
 const clearFilters = byId('clear-filters');
 const roundSelection = byId('round-selection');
+const reasonFilter = byId('reason-filter');
+const errorReason = byId('error-reason');
+const coverageDialog = byId('coverage-dialog');
+const coverageExam = byId('coverage-exam');
+const revealOptions = byId('reveal-options');
+for (const [code, label] of errorReasons) {
+  reasonFilter.add(new Option(label, code));
+  errorReason.add(new Option(label, code));
+}
+for (const [key, exam] of Object.entries(exams)) coverageExam.add(new Option(exam.title, key));
 const reviewList = byId('review-suggestions');
 const reviewStatus = byId('review-suggestion-status');
 const reviewFilter = byId('review-filter');
@@ -78,6 +90,8 @@ let questions = [];
 let eligibleQuestions = [];
 let candidates = [];
 let candidateCount = 0;
+let reviewPool = [];
+let roundStudyOptions = {};
 let reviewLevels;
 let preferredQuantity = Number(quantity.value);
 let round = [];
@@ -119,10 +133,20 @@ function updateScope() {
   const queue = state[reviewFilter.value];
   downloadReadequationIds.hidden = reviewFilter.value !== 'readequationMarks';
   downloadReadequationIds.disabled = state.readequationMarks.size === 0;
-  candidates = filterByHistory(filtered, queue);
+  const reason = reasonFilter.value;
+  reviewPool = filtered.filter(({ id }) => (!queue || queue.has(id)) &&
+    (!reason || state.errorReasons.get(id) === reason));
+  const spaced = roundSelection.value === 'spaced';
+  candidates = spaced ? dueReviews(reviewPool, state) : (queue || reason ? reviewPool : filterByHistory(reviewPool));
+
   reviewLevels = reviewGroups(filtered, state);
   renderReviewSuggestions();
-  byId('review-filter-note').hidden = !queue || !omitAnswered.checked;
+  byId('review-filter-note').hidden = !(queue || spaced || reason) || !omitAnswered.checked;
+  const spacedStatus = byId('spaced-status');
+  spacedStatus.hidden = !spaced;
+  spacedStatus.textContent = candidates.length
+    ? 'A rodada usa revisões já liberadas neste recorte.'
+    : 'Nenhuma revisão liberada neste recorte. Você pode agendar revisões em uma rodada de estudo.';
   candidateCount = availableCount(candidates);
   byId('available-count').textContent = integer.format(candidateCount);
   byId('available-label').textContent = candidateCount === 1 ? 'questão disponível' : 'questões disponíveis';
@@ -363,13 +387,47 @@ for (const [search, list, render] of [
   });
 }
 clearFilters.addEventListener('click', () => {
-  questionKind.value = questionEducation.value = questionImportance.value = discipline.value = reviewFilter.value = '';
+  questionKind.value = questionEducation.value = questionImportance.value = discipline.value = reviewFilter.value = reasonFilter.value = '';
+  roundSelection.value = 'random';
   topics.clear();
   subtopics.clear();
   byId('topic-picker').open = byId('subtopic-picker').open = false;
   updateQuestionFilters();
 });
 reviewFilter.addEventListener('change', updateScope);
+roundSelection.addEventListener('change', updateScope);
+reasonFilter.addEventListener('change', updateScope);
+
+function renderCoverageNode(label, node) {
+  const status = node.total === 0 ? 'sem questões na base'
+    : node.done === 0 ? 'ainda sem respostas' : '';
+  const summary = [label, `${integer.format(node.done)} de ${integer.format(node.total)} respondidas`, status]
+    .filter(Boolean).join(' · ');
+  if (!node.children.size) return makeElement('p', 'coverage-leaf', summary);
+  const branch = makeElement('details', 'coverage-branch');
+  branch.append(makeElement('summary', '', summary));
+  for (const [child, stats] of [...node.children].sort(([a], [b]) => collator.compare(a, b))) {
+    branch.append(renderCoverageNode(child, stats));
+  }
+  return branch;
+}
+
+function renderCoverage() {
+  const exam = exams[coverageExam.value];
+  const { active, answered } = profileState();
+  const pool = questions.filter(exam.accepts);
+  byId('coverage-scope').textContent = `${exam.notice} · ${active.name} · Todas as questões aptas para este edital`;
+  byId('coverage-list').replaceChildren(...exam.subjects.map(([name, , matches]) => {
+    const tree = coverageTree(pool.filter(matches), answered);
+    return renderCoverageNode(name, tree);
+  }));
+}
+
+coverageExam.addEventListener('change', renderCoverage);
+byId('open-coverage').addEventListener('click', () => {
+  renderCoverage();
+  coverageDialog.showModal();
+});
 downloadReadequationIds.addEventListener('click', () => {
   const ids = [...profileState().readequationMarks].sort();
   if (!ids.length) return;
@@ -428,6 +486,7 @@ onProfileProgressChange(() => {
   const { active } = profileState();
   if (activeProfileId !== active.id && !resultView.hidden) showSetup();
   activeProfileId = active.id;
+  if (coverageDialog.open) renderCoverage();
   updateAnsweredReset();
   updateQuestionMarks();
   updateScope();
@@ -615,21 +674,39 @@ function renderQuestion() {
   optionList.replaceChildren(...question.options.map(renderOption));
   answerInDoubt.checked = answerInDoubt.disabled = false;
   updateQuestionMarks();
+  setRecallHidden(roundStudyOptions.recall);
   optionsField.disabled = false;
+  byId('error-reason-field').hidden = true;
+  errorReason.value = '';
   feedback.hidden = true;
   confirmAnswer.disabled = true;
   nextQuestion.disabled = true;
   nextQuestion.textContent = questionIndex + 1 === round.length ? 'Ver resultado' : 'Próxima questão';
 }
 
+function setRecallHidden(hidden) {
+  optionsField.hidden = byId('answer-shortcuts').hidden = Boolean(hidden);
+  revealOptions.hidden = !hidden;
+}
+
+revealOptions.addEventListener('click', () => {
+  setRecallHidden(false);
+  optionList.querySelector('.option-input')?.focus();
+});
+
 function beginRound(questionsInRound, scope, timing = null) {
   const isExam = timing !== null;
+  roundStudyOptions = isExam ? {} : {
+    schedule: roundSelection.value === 'spaced' || byId('schedule-reviews').checked,
+    reasons: byId('track-error-reasons').checked,
+    recall: byId('recall-mode').checked,
+  };
   examElapsed = null;
   examLimit = timing?.limit ?? null;
   round = questionsInRound;
   answers = [];
   questionIndex = 0;
-  const isReview = isExam ? examOnlyErrors.checked : Boolean(reviewFilter.value);
+  const isReview = isExam ? examOnlyErrors.checked : Boolean(reviewFilter.value || reasonFilter.value || roundSelection.value === 'spaced');
   if (omitAnswered.checked && !isReview) scope.add('Modo Sem Repetição');
   byId('quiz-scope').textContent = [...scope].join(' › ');
   byId('quiz-mode').textContent = isExam ? 'Simulado' : 'Modo estudo';
@@ -655,6 +732,12 @@ function beginStudyRound(size) {
   if (questionEducation.value) scope.add(`Nível ${questionEducation.selectedOptions[0].textContent}`);
   if (questionImportance.value) scope.add(questionImportance.selectedOptions[0].textContent);
   if (reviewFilter.value) scope.add(reviewFilter.selectedOptions[0].textContent);
+  if (reasonFilter.value) scope.add(errorReasons.get(reasonFilter.value));
+  if (roundSelection.value === 'spaced') {
+    scope.add('Revisões de hoje');
+    beginRound(prepareRound(reviewRound(candidates, reviewPool, profileState().answered, size)), scope);
+    return;
+  }
   if (roundSelection.value === 'performance') {
     scope.add('Revisão por desempenho');
     beginRound(prepareRound(selectReviewQuestions(candidates, size, reviewLevels)), scope);
@@ -722,7 +805,7 @@ document.addEventListener('keydown', (event) => {
     nextQuestion.click();
     return;
   }
-  if (optionsField.disabled) return;
+  if (optionsField.disabled || optionsField.hidden) return;
   if (event.key === 'Enter' && !confirmAnswer.disabled && !target?.closest('button, a[href], summary')) {
     event.preventDefault();
     confirmAnswer.click();
@@ -807,7 +890,7 @@ confirmAnswer.addEventListener('click', async () => {
   optionsField.disabled = true;
   confirmAnswer.disabled = true;
   answerInDoubt.disabled = true;
-  const saved = testMode.checked ? null : recordPerformance(question, answer.isCorrect, answer.inDoubt);
+  const saved = testMode.checked ? null : recordPerformance(question, answer.isCorrect, answer.inDoubt, roundStudyOptions.schedule);
   roundProgress.value = answers.length;
 
   for (const row of optionList.querySelectorAll('.option-row')) {
@@ -822,6 +905,10 @@ confirmAnswer.addEventListener('click', async () => {
     }
   }
 
+  byId('error-reason-field').hidden = answer.isCorrect || !roundStudyOptions.reasons || testMode.checked;
+  if (!byId('error-reason-field').hidden) {
+    errorReason.value = profileState().errorReasons.get(question.id) ?? '';
+  }
   feedback.dataset.state = answer.isCorrect ? 'correct' : 'wrong';
   byId('feedback-status').textContent = answer.isCorrect ? 'Você acertou!' : 'Você errou.';
   byId('feedback-key').textContent = `Gabarito da rodada — ${answer.correct.letter}`;
@@ -832,6 +919,11 @@ confirmAnswer.addEventListener('click', async () => {
   byId('feedback-status').scrollIntoView({ block: 'nearest' });
   await saved;
   if (round[questionIndex] === question) nextQuestion.disabled = false;
+});
+
+errorReason.addEventListener('change', () => {
+  if (byId('error-reason-field').hidden || testMode.checked) return;
+  setErrorReason(round[questionIndex].id, errorReason.value);
 });
 
 function renderResultAnswerLinks() {

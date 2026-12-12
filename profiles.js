@@ -1,3 +1,5 @@
+import { errorReasons, nextReview, readErrorReasons, readReviewSchedule } from './study-tools.js?v=1';
+
 const backupFormat = 'fafipa-juridico.perfil';
 const questionLists = ['answered', 'errors', 'doubts', 'reviewMarks', 'readequationMarks'];
 const registryKey = 'fafipa-juridico.perfis.v1';
@@ -61,6 +63,8 @@ function readProgress(id) {
   const scores = saved?.scores ?? (id === defaultProfile.id ? read(legacyKey) : []);
   return {
     scores: readScores(scores),
+    reviewSchedule: readReviewSchedule(saved?.reviewSchedule),
+    errorReasons: readErrorReasons(saved?.errorReasons),
     answered: readQuestionIds(saved?.answered),
     errors: readQuestionIds(saved?.errors),
     doubts: readQuestionIds(saved?.doubts),
@@ -120,6 +124,8 @@ export async function createProfile(name) {
 
 function serializeProgress(progress) {
   return {
+    ...(progress.reviewSchedule.size ? { reviewSchedule: [...progress.reviewSchedule] } : {}),
+    ...(progress.errorReasons.size ? { errorReasons: [...progress.errorReasons] } : {}),
     scores: [...progress.scores].map(([path, stats]) => [JSON.parse(path), stats]),
     ...Object.fromEntries(questionLists.map((key) => [key, [...progress[key]]])),
   };
@@ -149,8 +155,17 @@ function validateBackup(backup) {
     throw new Error('O arquivo contém dados de desempenho inválidos.');
   }
 
+  const reviewSchedule = readReviewSchedule(saved.reviewSchedule);
+  const reasons = readErrorReasons(saved.errorReasons);
+  if ([['reviewSchedule', reviewSchedule], ['errorReasons', reasons]].some(([key, map]) =>
+    saved[key] !== undefined && (!Array.isArray(saved[key]) || saved[key].length !== map.size))) {
+    throw new Error('O arquivo contém dados de revisão inválidos.');
+  }
+
   return serializeProgress({
     scores,
+    reviewSchedule,
+    errorReasons: reasons,
     ...Object.fromEntries(questionLists.map((key) => [key, readQuestionIds(saved[key])])),
   });
 }
@@ -204,8 +219,14 @@ function updateProgress(change) {
   });
 }
 
-export function recordPerformance({ id, discipline, topic = '', subtopic = '' }, isCorrect, inDoubt = false) {
-  return updateProgress(({ scores, answered, errors, doubts }) => {
+export function recordPerformance({ id, discipline, topic = '', subtopic = '', reviewAnchor }, isCorrect, inDoubt = false, schedule = false) {
+  return updateProgress(({ scores, answered, errors, doubts, reviewSchedule }) => {
+    if (schedule) {
+      const anchor = reviewAnchor ?? id;
+      reviewSchedule.set(anchor, nextReview(reviewSchedule.get(anchor), isCorrect && !inDoubt));
+      // A variante tem seu próprio histórico, mas a revisão continua vinculada à questão de origem.
+      if (reviewAnchor && !isCorrect) reviewSchedule.set(id, nextReview(reviewSchedule.get(id), false));
+    }
     const key = JSON.stringify([discipline, topic, subtopic]);
     const stats = scores.get(key) ?? { correct: 0, wrong: 0, uncertain: 0 };
     stats[isCorrect ? 'correct' : 'wrong'] += 1;
@@ -222,9 +243,20 @@ export function recordPerformance({ id, discipline, topic = '', subtopic = '' },
   });
 }
 
+export function setErrorReason(id, reason) {
+  return updateProgress((progress) => {
+    if (errorReasons.has(reason)) progress.errorReasons.set(id, reason);
+    else progress.errorReasons.delete(id);
+  });
+}
+
 export function setReviewMark(id, marked) {
-  return updateProgress(({ reviewMarks }) => {
-    if (marked) reviewMarks.add(id);
+  return updateProgress(({ reviewMarks, reviewSchedule }) => {
+    if (marked) {
+      reviewMarks.add(id);
+      const scheduled = reviewSchedule.get(id);
+      if (scheduled) reviewSchedule.set(id, { ...scheduled, due: Date.now() });
+    }
     else reviewMarks.delete(id);
   });
 }
@@ -243,6 +275,8 @@ export function resetProfileProgress({ score, answered, review }) {
       progress.errors.clear();
       progress.doubts.clear();
       progress.reviewMarks.clear();
+      progress.reviewSchedule.clear();
+      progress.errorReasons.clear();
     }
   });
 }

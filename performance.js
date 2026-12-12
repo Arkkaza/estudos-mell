@@ -1,5 +1,5 @@
 import { filterLabels, filterQuestions } from './game.js';
-import { createProfile, exportProfile, importProfile, onProfileProgressChange, profileState, resetProfileProgress, selectProfile } from './profiles.js?v=10';
+import { createProfile, exportProfile, importProfile, onProfileProgressChange, profileState, resetProfileProgress, selectProfile } from './profiles.js?v=11';
 
 const byId = (id) => document.getElementById(id);
 const dialog = byId('performance-dialog');
