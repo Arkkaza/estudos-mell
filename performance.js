@@ -1,5 +1,5 @@
 import { filterLabels, filterQuestions } from './game.js';
-import { createProfile, onProfileProgressChange, profileState, resetProfileProgress, selectProfile } from './profiles.js?v=9';
+import { createProfile, exportProfile, importProfile, onProfileProgressChange, profileState, resetProfileProgress, selectProfile } from './profiles.js?v=10';
 
 const byId = (id) => document.getElementById(id);
 const dialog = byId('performance-dialog');
@@ -16,6 +16,9 @@ const profileDialog = byId('profile-create-dialog');
 const profileForm = byId('new-profile-form');
 const profileName = byId('new-profile-name');
 const submitProfile = profileForm.querySelector('button[type=submit]');
+const importButton = byId('import-profile');
+const importFile = byId('profile-backup-file');
+const transferStatus = byId('profile-transfer-status');
 const profileLock = byId('profile-lock');
 const resetPrompt = byId('reset-score-options');
 const confirmReset = byId('confirm-reset-score');
@@ -41,10 +44,12 @@ const resetActions = [
 let pendingReset = null;
 let previousProfileId = '';
 let roundActive = false;
+let importingProfile = false;
 
 export function setProfileControlsLocked(locked) {
   roundActive = locked;
   for (const control of [...profileSelects, ...createProfileButtons]) control.disabled = roundActive;
+  importButton.disabled = roundActive || importingProfile;
   profileLock.hidden = !roundActive;
 }
 
@@ -228,6 +233,40 @@ for (const [index, select] of selects.entries()) {
     renderPerformance();
   });
 }
+
+byId('export-profile').addEventListener('click', () => {
+  const backup = exportProfile();
+  const file = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(file);
+  const link = document.createElement('a');
+  link.href = url;
+  const filename = backup.name.replace(/[^\p{L}\p{N}-]+/gu, '-').replace(/^-+|-+$/g, '');
+  link.download = `fafipa-perfil-${filename || 'backup'}.json`;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+});
+
+importButton.addEventListener('click', () => importFile.click());
+importFile.addEventListener('change', async () => {
+  const [file] = importFile.files;
+  importFile.value = '';
+  if (!file || roundActive || importingProfile) return;
+  importingProfile = true;
+  importButton.disabled = true;
+  transferStatus.textContent = '';
+  try {
+    const backup = JSON.parse(await file.text());
+    const name = await importProfile(backup, () => !roundActive);
+    transferStatus.textContent = `Perfil “${name}” importado e selecionado.`;
+  } catch (error) {
+    transferStatus.textContent = error instanceof SyntaxError
+      ? 'O arquivo selecionado não contém um perfil JSON válido.'
+      : error.message;
+  } finally {
+    importingProfile = false;
+    importButton.disabled = roundActive;
+  }
+});
 
 for (const select of profileSelects) {
   select.addEventListener('change', () => selectProfile(select.value));

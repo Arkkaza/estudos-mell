@@ -1,3 +1,5 @@
+const backupFormat = 'fafipa-juridico.perfil';
+const questionLists = ['answered', 'errors', 'doubts', 'reviewMarks', 'readequationMarks'];
 const registryKey = 'fafipa-juridico.perfis.v1';
 const activeKey = 'fafipa-juridico.perfil-ativo.v1';
 const legacyKey = 'fafipa-juridico.desempenho.v1';
@@ -116,19 +118,78 @@ export async function createProfile(name) {
   });
 }
 
+function serializeProgress(progress) {
+  return {
+    scores: [...progress.scores].map(([path, stats]) => [JSON.parse(path), stats]),
+    ...Object.fromEntries(questionLists.map((key) => [key, [...progress[key]]])),
+  };
+}
+
+export function exportProfile() {
+  const { name } = profiles.find(({ id }) => id === activeId);
+  return { format: backupFormat, version: 1, name, progress: serializeProgress(readProgress(activeId)) };
+}
+
+function validateBackup(backup) {
+  if (backup?.format !== backupFormat || backup.version !== 1 ||
+      typeof backup.name !== 'string' || !backup.name.trim() || backup.name.length > 48) {
+    throw new Error('Selecione um arquivo de perfil exportado pelo simulado em um formato compatível.');
+  }
+
+  const saved = backup.progress;
+  if (!Array.isArray(saved?.scores) || questionLists.some((key) =>
+    !Array.isArray(saved[key]) || saved[key].some((id) => typeof id !== 'string'))) {
+    throw new Error('O arquivo de perfil está incompleto ou foi alterado.');
+  }
+
+  const scores = readScores(saved.scores);
+  if (scores.size !== saved.scores.length || saved.scores.some(([path, { correct, wrong, uncertain }]) =>
+    !Array.isArray(path) || !Number.isSafeInteger(correct + wrong) ||
+    !Number.isSafeInteger(uncertain) || uncertain < 0 || uncertain > correct)) {
+    throw new Error('O arquivo contém dados de desempenho inválidos.');
+  }
+
+  return serializeProgress({
+    scores,
+    ...Object.fromEntries(questionLists.map((key) => [key, readQuestionIds(saved[key])])),
+  });
+}
+
+export async function importProfile(backup, canActivate) {
+  const saved = validateBackup(backup);
+  return withStorageLock(registryKey, () => {
+    if (!canActivate()) throw new Error('Encerre a rodada para importar um perfil.');
+    const current = registrySaved ? readProfiles() : profiles;
+    const names = new Set(current.map(({ name }) => name.toLocaleLowerCase('pt-BR')));
+    const base = backup.name.trim();
+    let name = base;
+    for (let number = 2; names.has(name.toLocaleLowerCase('pt-BR')); number += 1) {
+      const suffix = ` (${number})`;
+      name = base.slice(0, 48 - suffix.length).trimEnd() + suffix;
+    }
+
+    const id = crypto.randomUUID();
+    const updated = [...current, { id, name }];
+    const key = progressKey(id);
+    const storageError = 'O navegador não conseguiu salvar o perfil importado.';
+    if (!write(key, saved)) throw new Error(storageError);
+    if (!write(registryKey, updated)) {
+      localStorage.removeItem(key);
+      throw new Error(storageError);
+    }
+    profiles = updated;
+    registrySaved = true;
+    selectProfile(id);
+    return name;
+  });
+}
+
 function updateProgress(change) {
   const id = activeId;
   return withStorageLock(progressKey(id), () => {
     const updated = readProgress(id);
     change(updated);
-    const stored = write(progressKey(id), {
-      scores: [...updated.scores].map(([path, stats]) => [JSON.parse(path), stats]),
-      answered: [...updated.answered],
-      errors: [...updated.errors],
-      doubts: [...updated.doubts],
-      reviewMarks: [...updated.reviewMarks],
-      readequationMarks: [...updated.readequationMarks],
-    });
+    const stored = write(progressKey(id), serializeProgress(updated));
     if (stored) {
       unsavedProgress.delete(id);
       sessionProgress.delete(id);

@@ -662,6 +662,8 @@ html { scroll-padding-top: 9.75rem; }
 @media (max-width: 36rem) {
   .performance-filters, .performance-radar { grid-template-columns: 1fr; }
 }
+.profile-transfer { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .75rem; }
+#profile-transfer-status:empty { margin: 0; }
 .profile-controls { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: .75rem; margin-top: 1rem; }
 .setup-profile { padding: .85rem clamp(1rem, 3vw, 1.8rem); }
 .profile-create-actions, .score-reset-buttons, .score-reset-actions { display: flex; flex-wrap: wrap; gap: .45rem; }

@@ -9,8 +9,8 @@ import {
   summarize,
 } from './game.js?v=10';
 import { exams, pgmEssentialExam, planExam } from './exams.js?v=15';
-import { setProfileControlsLocked } from './performance.js?v=10';
-import { onProfileProgressChange, profileState, recordPerformance, resetProfileProgress, setReviewMark, toggleReadequationMark } from './profiles.js?v=9';
+import { setProfileControlsLocked } from './performance.js?v=11';
+import { onProfileProgressChange, profileState, recordPerformance, resetProfileProgress, setReviewMark, toggleReadequationMark } from './profiles.js?v=10';
 
 import { accuracy, reviewGroups, reviewSuggestions, selectReviewQuestions } from './study-review.js?v=1';
 

@@ -6,8 +6,8 @@
   <meta name="theme-color" content="#f4f3ed">
   <meta name="description" content="Treino para concursos com questões jurídicas da FAFIPA e correção imediata.">
   <title>FAFIPA Jurídico · Treino para concursos</title>
-  <link rel="stylesheet" href="./styles.css?v=15">
-  <script type="module" src="./app.js?v=21"></script>
+  <link rel="stylesheet" href="./styles.css?v=16">
+  <script type="module" src="./app.js?v=22"></script>
 </head>
 <body>
   <header class="site-header">
@@ -45,7 +45,14 @@
       </div>
       <button id="create-profile-from-performance" type="button" class="button button-secondary" aria-haspopup="dialog">Criar perfil</button>
     </div>
-    <p id="profile-lock" class="performance-context" hidden>Troque ou crie perfis entre rodadas.</p>
+    <div class="profile-transfer" role="group" aria-label="Transferência de perfil" aria-describedby="profile-transfer-help">
+      <button id="export-profile" type="button" class="button button-secondary">Exportar perfil</button>
+      <button id="import-profile" type="button" class="button button-secondary">Importar perfil</button>
+      <input id="profile-backup-file" type="file" accept=".json,application/json" hidden>
+    </div>
+    <p id="profile-transfer-help" class="performance-context">Exporte o perfil ativo em JSON e importe o arquivo no outro dispositivo. Cada importação cria um perfil separado.</p>
+    <p id="profile-transfer-status" class="performance-context" role="status"></p>
+    <p id="profile-lock" class="performance-context" hidden>Troque, crie ou importe perfis entre rodadas.</p>
     <div class="performance-filters" role="group" aria-label="Filtros de desempenho">
       <div class="form-field">
         <label for="performance-discipline">Ramo do Direito</label>
