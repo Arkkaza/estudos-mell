@@ -63,6 +63,7 @@ function readProgress(id) {
     errors: readQuestionIds(saved?.errors),
     doubts: readQuestionIds(saved?.doubts),
     reviewMarks: readQuestionIds(saved?.reviewMarks),
+    readequationMarks: readQuestionIds(saved?.readequationMarks),
   };
 }
 
@@ -126,6 +127,7 @@ function updateProgress(change) {
       errors: [...updated.errors],
       doubts: [...updated.doubts],
       reviewMarks: [...updated.reviewMarks],
+      readequationMarks: [...updated.readequationMarks],
     });
     if (stored) {
       unsavedProgress.delete(id);
@@ -163,6 +165,12 @@ export function setReviewMark(id, marked) {
   return updateProgress(({ reviewMarks }) => {
     if (marked) reviewMarks.add(id);
     else reviewMarks.delete(id);
+  });
+}
+
+export function toggleReadequationMark(id) {
+  return updateProgress(({ readequationMarks }) => {
+    if (!readequationMarks.delete(id)) readequationMarks.add(id);
   });
 }
 

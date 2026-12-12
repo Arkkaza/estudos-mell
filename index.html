@@ -7,7 +7,7 @@
   <meta name="description" content="Treino para concursos com questões jurídicas da FAFIPA e correção imediata.">
   <title>FAFIPA Jurídico · Treino para concursos</title>
   <link rel="stylesheet" href="./styles.css?v=14">
-  <script type="module" src="./app.js?v=19"></script>
+  <script type="module" src="./app.js?v=20"></script>
 </head>
 <body>
   <header class="site-header">
@@ -224,8 +224,10 @@
                 <option value="errors">Só erradas</option>
                 <option value="doubts">Só acertos na dúvida</option>
                 <option value="reviewMarks">Só marcadas para revisar</option>
+                <option value="readequationMarks">Só marcadas para readequação</option>
               </select>
             </div>
+            <button id="download-readequation-ids" class="button button-secondary" type="button" hidden>Baixar IDs para readequação</button>
             <p id="review-filter-note" class="performance-context" hidden>As rodadas de revisão incluem questões já respondidas.</p>
           </div>
           <div class="availability" role="status" aria-live="polite" aria-atomic="true">
@@ -366,6 +368,7 @@
           <div class="question-review-actions">
             <label class="session-mode"><input id="answer-in-doubt" type="checkbox" autocomplete="off"> Respondi na dúvida</label>
             <button id="mark-for-review" class="button button-secondary" type="button" aria-pressed="false">Revisar depois</button>
+            <button id="mark-for-readequation" class="button button-secondary" type="button" aria-pressed="false">Marcar para readequação</button>
           </div>
           <button id="confirm-answer" class="button button-primary" type="button" aria-keyshortcuts="Enter" disabled>Confirmar resposta</button>
           <button id="next-question" class="button button-secondary" type="button" aria-keyshortcuts="ArrowRight" disabled>Próxima questão</button>

@@ -9,8 +9,8 @@ import {
   summarize,
 } from './game.js?v=10';
 import { exams, pgmEssentialExam, planExam } from './exams.js?v=15';
-import { setProfileControlsLocked } from './performance.js?v=9';
-import { onProfileProgressChange, profileState, recordPerformance, resetProfileProgress, setReviewMark } from './profiles.js?v=8';
+import { setProfileControlsLocked } from './performance.js?v=10';
+import { onProfileProgressChange, profileState, recordPerformance, resetProfileProgress, setReviewMark, toggleReadequationMark } from './profiles.js?v=9';
 
 const byId = (id) => document.getElementById(id);
 const setupView = byId('setup-view');
@@ -36,6 +36,7 @@ const topicList = byId('topic-list');
 const subtopicList = byId('subtopic-list');
 const clearFilters = byId('clear-filters');
 const reviewFilter = byId('review-filter');
+const downloadReadequationIds = byId('download-readequation-ids');
 const quantity = byId('round-size');
 const sizeMinus = byId('size-minus');
 const sizePlus = byId('size-plus');
@@ -56,6 +57,7 @@ const confirmAnswer = byId('confirm-answer');
 const nextQuestion = byId('next-question');
 const answerInDoubt = byId('answer-in-doubt');
 const markForReview = byId('mark-for-review');
+const markForReadequation = byId('mark-for-readequation');
 const resultAnswerLinks = byId('result-answer-links');
 const reviewDialog = byId('answer-review-dialog');
 const integer = new Intl.NumberFormat('pt-BR');
@@ -107,7 +109,10 @@ function refreshQuantityButtons() {
 function updateScope() {
   const scoped = filterQuestions(eligibleQuestions, { discipline: discipline.value });
   const filtered = filterStudyQuestions(scoped, { topics, subtopics });
-  const queue = profileState()[reviewFilter.value];
+  const state = profileState();
+  const queue = state[reviewFilter.value];
+  downloadReadequationIds.hidden = reviewFilter.value !== 'readequationMarks';
+  downloadReadequationIds.disabled = state.readequationMarks.size === 0;
   candidates = filterByHistory(filtered, queue);
   byId('review-filter-note').hidden = !queue || !omitAnswered.checked;
   candidateCount = availableCount(candidates);
@@ -338,6 +343,17 @@ clearFilters.addEventListener('click', () => {
   updateQuestionFilters();
 });
 reviewFilter.addEventListener('change', updateScope);
+downloadReadequationIds.addEventListener('click', () => {
+  const ids = [...profileState().readequationMarks].sort();
+  if (!ids.length) return;
+  const file = new Blob([ids.join('\n') + '\n'], { type: 'text/plain;charset=utf-8' });
+  const url = URL.createObjectURL(file);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = 'questoes-para-readequacao.txt';
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+});
 restoreOmitAnswered();
 omitAnswered.addEventListener('change', () => {
   try {
@@ -386,7 +402,7 @@ onProfileProgressChange(() => {
   if (activeProfileId !== active.id && !resultView.hidden) showSetup();
   activeProfileId = active.id;
   updateAnsweredReset();
-  updateReviewMark();
+  updateQuestionMarks();
   updateScope();
 });
 updateAnsweredReset();
@@ -489,9 +505,11 @@ function renderQuestionBody(question, prefix) {
   statements.hidden = items.length === 0;
 }
 
-function updateReviewMark() {
+function updateQuestionMarks() {
   const question = round[questionIndex];
-  markForReview.setAttribute('aria-pressed', String(Boolean(question && profileState().reviewMarks.has(question.id))));
+  const { reviewMarks, readequationMarks } = profileState();
+  markForReview.setAttribute('aria-pressed', String(Boolean(question && reviewMarks.has(question.id))));
+  markForReadequation.setAttribute('aria-pressed', String(Boolean(question && readequationMarks.has(question.id))));
 }
 
 markForReview.addEventListener('click', async () => {
@@ -502,6 +520,17 @@ markForReview.addEventListener('click', async () => {
     await setReviewMark(question.id, !profileState().reviewMarks.has(question.id));
   } finally {
     markForReview.disabled = false;
+  }
+});
+
+markForReadequation.addEventListener('click', async () => {
+  const question = round[questionIndex];
+  if (!question) return;
+  markForReadequation.disabled = true;
+  try {
+    await toggleReadequationMark(question.id);
+  } finally {
+    markForReadequation.disabled = false;
   }
 });
 
@@ -558,7 +587,7 @@ function renderQuestion() {
   renderQuestionBody(question, 'question');
   optionList.replaceChildren(...question.options.map(renderOption));
   answerInDoubt.checked = answerInDoubt.disabled = false;
-  updateReviewMark();
+  updateQuestionMarks();
   optionsField.disabled = false;
   feedback.hidden = true;
   confirmAnswer.disabled = true;
