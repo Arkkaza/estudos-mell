@@ -711,3 +711,13 @@ html { scroll-padding-top: 9.75rem; }
 .reactivate-content { margin-top: 1rem; grid-column: 1 / -1; }
 .reactivate-content .button { width: 100%; white-space: normal; }
 .reactivate-content .performance-context { font-size: .875rem; line-height: 1.45; }
+
+.question-nav { display:grid; grid-template-columns: 1fr auto 1fr; gap:.6rem; align-items:center; margin-bottom:1rem; }
+.question-nav .button { min-height:2.75rem; padding:.5rem .85rem; justify-self:start; }
+.question-nav .button:last-child { justify-self:end; }
+#question-state { color:var(--muted); font-size:.87rem; text-align:center; }
+@media (max-width: 480px) {
+  .question-nav { gap:.3rem; grid-template-columns:auto 1fr auto; }
+  .question-nav .button { font-size:.87rem; padding:.45rem .6rem; }
+  #question-state { font-size:.77rem; }
+}

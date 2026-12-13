@@ -96,7 +96,10 @@ let reviewLevels;
 let preferredQuantity = Number(quantity.value);
 let round = [];
 let questionIndex = 0;
-let answers = [];
+const answers = new Map();
+const drafts = new Map();
+const prevButton = byId('question-prev');
+const forwardButton = byId('question-forward');
 let selectedId = '';
 let activeProfileId = profileState().active.id;
 let examStartedAt = null;
@@ -559,7 +562,8 @@ function showView(view, heading) {
 function showSetup() {
   stopExamTimer();
   round = [];
-  answers = [];
+  answers.clear();
+  drafts.clear();
   showView(setupView, byId('setup-title'));
 }
 
@@ -708,26 +712,38 @@ function renderQuestion() {
   const details = [source.organization, source.year, source.role]
     .filter((value) => value && !exam.includes(value.toLocaleLowerCase('pt-BR')));
   const sourceLabel = [source.exam, ...new Set(details)].filter(Boolean).join(' · ');
-  selectedId = '';
+  const draft = drafts.get(questionIndex);
+  const confirmed = answers.get(questionIndex);
+  selectedId = confirmed?.selected.id ?? draft?.selectedId ?? '';
+  prevButton.disabled = questionIndex === 0;
+  forwardButton.disabled = questionIndex === round.length - 1;
   questionCard.dataset.questionId = question.id;
   questionTitle.textContent = `Questão ${questionIndex + 1}`;
   byId('progress-text').textContent = `Questão ${questionIndex + 1} de ${round.length}`;
   roundProgress.max = round.length;
-  roundProgress.value = answers.length;
+  roundProgress.value = answers.size;
   setOptionalText(byId('question-exam-subject'), question.examSubject || '');
   setOptionalText(byId('question-source'), sourceLabel);
   renderQuestionBody(question, 'question');
-  optionList.replaceChildren(...question.options.map(renderOption));
-  answerInDoubt.checked = answerInDoubt.disabled = false;
-  updateQuestionMarks();
-  setRecallHidden(roundStudyOptions.recall);
   optionsField.disabled = false;
+  optionList.replaceChildren(...question.options.map(renderOption));
+  answerInDoubt.disabled = false;
+  answerInDoubt.checked = draft?.doubt ?? false;
+  for (const index of draft?.crossed ?? []) {
+    optionList.children[index].querySelector('.option-cross-out').click();
+  }
+  updateQuestionMarks();
+  setRecallHidden(!confirmed && (draft?.hidden ?? roundStudyOptions.recall));
   byId('error-reason-field').hidden = true;
   errorReason.value = '';
   feedback.hidden = true;
-  confirmAnswer.disabled = true;
-  nextQuestion.disabled = true;
-  nextQuestion.textContent = questionIndex + 1 === round.length ? 'Ver resultado' : 'Próxima questão';
+  const input = [...optionList.querySelectorAll('.option-input')].find(el => el.value === selectedId);
+  if (input) input.checked = true;
+  selectAnswer(input);
+  nextQuestion.disabled = !confirmed;
+  nextQuestion.textContent = answers.size === round.length ? 'Ver resultado'
+    : forwardButton.disabled ? 'Ir à questão pendente' : 'Próxima questão';
+  if (confirmed) renderConfirmed(question, confirmed);
 }
 
 function setRecallHidden(hidden) {
@@ -750,7 +766,8 @@ function beginRound(questionsInRound, scope, timing = null) {
   examElapsed = null;
   examLimit = timing?.limit ?? null;
   round = questionsInRound;
-  answers = [];
+  answers.clear();
+  drafts.clear();
   questionIndex = 0;
   const isReview = isExam ? examOnlyErrors.checked : Boolean(reviewFilter.value || reasonFilter.value || roundSelection.value === 'spaced');
   if (omitAnswered.checked && !isReview) scope.add('Modo Sem Repetição');
@@ -825,6 +842,7 @@ function selectAnswer(input) {
     row.dataset.state = row.contains(input) ? 'selected' : '';
   }
   confirmAnswer.disabled = !selectedId;
+  byId('question-state').textContent = selectedId ? 'Não confirmada' : 'Sem resposta';
 }
 
 optionList.addEventListener('change', (event) => {
@@ -846,9 +864,9 @@ document.addEventListener('keydown', (event) => {
     || (target && target !== document.body && !quizView.contains(target))
     || target?.closest('textarea, select, input:not([type="radio"]), [contenteditable]')) return;
 
-  if (event.key === 'ArrowRight' && !nextQuestion.disabled) {
+  if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
     event.preventDefault();
-    nextQuestion.click();
+    (event.key === 'ArrowRight' ? forwardButton : prevButton).click();
     return;
   }
   if (optionsField.disabled || optionsField.hidden) return;
@@ -931,13 +949,23 @@ confirmAnswer.addEventListener('click', async () => {
   if (!answer) return;
 
   answer.inDoubt = answer.isCorrect && answerInDoubt.checked;
-  answers.push(answer);
-  if (elapsed !== null && answers.length === round.length) finishExamTimer(elapsed);
+  answers.set(questionIndex, answer);
+  if (elapsed !== null && answers.size === round.length) finishExamTimer(elapsed);
+  renderConfirmed(question, answer);
+  nextQuestion.textContent = answers.size === round.length ? 'Ver resultado'
+    : forwardButton.disabled ? 'Ir à questão pendente' : 'Próxima questão';
+  feedback.focus({ preventScroll: true });
+  byId('feedback-status').scrollIntoView({ block: 'nearest' });
+  if (!testMode.checked) await recordPerformance(question, answer.isCorrect, answer.inDoubt, roundStudyOptions.schedule);
+  if (round[questionIndex] === question) nextQuestion.disabled = false;
+});
+
+function renderConfirmed(question, answer) {
   optionsField.disabled = true;
   confirmAnswer.disabled = true;
   answerInDoubt.disabled = true;
-  const saved = testMode.checked ? null : recordPerformance(question, answer.isCorrect, answer.inDoubt, roundStudyOptions.schedule);
-  roundProgress.value = answers.length;
+  byId('question-state').textContent = 'Confirmada';
+  roundProgress.value = answers.size;
 
   for (const row of optionList.querySelectorAll('.option-row')) {
     const { value } = row.querySelector('.option-input');
@@ -961,11 +989,7 @@ confirmAnswer.addEventListener('click', async () => {
   byId('feedback-text').textContent = answer.correct.text;
   renderFeedbackExplanations(question);
   feedback.hidden = false;
-  feedback.focus({ preventScroll: true });
-  byId('feedback-status').scrollIntoView({ block: 'nearest' });
-  await saved;
-  if (round[questionIndex] === question) nextQuestion.disabled = false;
-});
+}
 
 errorReason.addEventListener('change', () => {
   if (byId('error-reason-field').hidden || testMode.checked) return;
@@ -974,7 +998,7 @@ errorReason.addEventListener('change', () => {
 
 function renderResultAnswerLinks() {
   resultAnswerLinks.replaceChildren(...round.map((_, index) => {
-    const answer = answers[index];
+    const answer = answers.get(index);
     const item = document.createElement('li');
     const symbol = answer ? (answer.isCorrect ? '✓' : '×') : '–';
     const outcome = !answer ? 'em branco' : answer.isCorrect ? (answer.inDoubt ? 'acerto na dúvida' : 'acerto') : 'erro';
@@ -993,7 +1017,7 @@ resultAnswerLinks.addEventListener('click', (event) => {
   if (!button) return;
   const index = Number(button.dataset.index);
   const question = round[index];
-  const answer = answers[index];
+  const answer = answers.get(index);
   const correct = answer?.correct ?? question.options.find(({ id }) => id === question.correctOptionId);
   byId('review-title').textContent = `Questão ${index + 1}`;
   renderQuestionBody(question, 'review');
@@ -1013,42 +1037,54 @@ resultAnswerLinks.addEventListener('click', (event) => {
 });
 
 function showResult() {
-  const result = summarize(answers);
-  const unanswered = round.length - answers.length;
+  const result = summarize([...answers.values()]);
+  const unanswered = round.length - answers.size;
   const expired = unanswered > 0;
   byId('result-title').textContent = expired ? 'Tempo esgotado' : activity.value ? 'Simulado concluído' : 'Rodada concluída';
   playAgain.textContent = activity.value ? 'Gerar outro simulado' : 'Jogar outra rodada';
   byId('result-correct').textContent = integer.format(result.correct);
   byId('result-wrong').textContent = integer.format(result.wrong);
   byId('result-percent').textContent = percent.format(expired ? result.correct / round.length : result.percentage);
-  const noun = answers.length === 1 ? 'questão' : 'questões';
+  const noun = answers.size === 1 ? 'questão' : 'questões';
   byId('result-total').textContent = expired
-    ? `${integer.format(answers.length)} de ${integer.format(round.length)} respondidas. Em branco: ${integer.format(unanswered)}.`
-    : `Você respondeu ${integer.format(answers.length)} ${noun}.`;
+    ? `${integer.format(answers.size)} de ${integer.format(round.length)} respondidas. Em branco: ${integer.format(unanswered)}.`
+    : `Você respondeu ${integer.format(answers.size)} ${noun}.`;
   byId('result-timer').hidden = examElapsed === null;
   byId('result-time').textContent = examElapsed === null ? '' : formatDuration(examElapsed);
-  byId('result-average-label').hidden = answers.length === 0;
-  byId('result-average').textContent = examElapsed === null || answers.length === 0
+  byId('result-average-label').hidden = answers.size === 0;
+  byId('result-average').textContent = examElapsed === null || answers.size === 0
     ? ''
-    : formatDuration(examElapsed / answers.length, Math.round);
+    : formatDuration(examElapsed / answers.size, Math.round);
   renderResultAnswerLinks();
   showView(resultView, byId('result-title'));
 }
 
+function rememberSelection() {
+  const crossed = [...optionList.children].flatMap((item, index) =>
+    item.querySelector('.is-crossed') ? [index] : []);
+  drafts.set(questionIndex, { selectedId, crossed, doubt: answerInDoubt.checked, hidden: optionsField.hidden });
+}
+
+function navigateQuestion(index) {
+  if (index < 0 || index >= round.length || finishExpiredExam(examTimeElapsed())) return;
+  rememberSelection();
+  questionIndex = index;
+  renderQuestion();
+  showView(quizView, questionTitle);
+}
+
+prevButton.addEventListener('click', () => navigateQuestion(questionIndex - 1));
+forwardButton.addEventListener('click', () => navigateQuestion(questionIndex + 1));
 nextQuestion.addEventListener('click', () => {
   if (nextQuestion.disabled || finishExpiredExam(examTimeElapsed())) return;
-  nextQuestion.disabled = true;
-  questionIndex += 1;
-  if (questionIndex === round.length) {
-    showResult();
-  } else {
-    renderQuestion();
-    showView(quizView, questionTitle);
-  }
+  if (answers.size === round.length) return showResult();
+  navigateQuestion(forwardButton.disabled
+    ? round.findIndex((_, index) => !answers.has(index)) : questionIndex + 1);
 });
 
 byId('quiz-back').addEventListener('click', () => {
-  const isUntouched = answers.length === 0 && !selectedId;
+  rememberSelection();
+  const isUntouched = !answers.size && ![...drafts.values()].some(d => d.selectedId || d.doubt || d.crossed.length);
   if (isUntouched || window.confirm('Encerrar esta rodada e voltar aos filtros?')) {
     showSetup();
   }

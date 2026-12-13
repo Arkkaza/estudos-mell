@@ -6,8 +6,8 @@
   <meta name="theme-color" content="#f4f3ed">
   <meta name="description" content="Treino para concursos com questões jurídicas da FAFIPA e correção imediata.">
   <title>FAFIPA Jurídico · Treino para concursos</title>
-  <link rel="stylesheet" href="./styles.css?v=20">
-  <script type="module" src="./app.js?v=25"></script>
+  <link rel="stylesheet" href="./styles.css?v=21">
+  <script type="module" src="./app.js?v=26"></script>
 </head>
 <body>
   <header class="site-header">
@@ -368,6 +368,11 @@
         <progress id="round-progress" value="0" max="1" aria-label="Progresso da rodada"></progress>
       </section>
 
+      <nav class="question-nav" aria-label="Navegação entre questões">
+        <button id="question-prev" type="button" class="button button-secondary" aria-keyshortcuts="ArrowLeft">← Voltar</button>
+        <span id="question-state" role="status"></span>
+        <button id="question-forward" type="button" class="button button-secondary" aria-keyshortcuts="ArrowRight">Avançar →</button>
+      </nav>
       <article id="question-card" class="panel question-card" aria-labelledby="question-title">
         <div class="question-header">
           <h1 id="question-title" tabindex="-1"></h1>
@@ -384,7 +389,7 @@
           <legend>Alternativas</legend>
           <div id="option-list" class="option-list"></div>
         </fieldset>
-        <p id="answer-shortcuts" class="keyboard-hints"><kbd>A–E</kbd> ou <kbd>1–5</kbd> para selecionar · <kbd>Enter</kbd> para confirmar · <kbd>→</kbd> para avançar</p>
+        <p id="answer-shortcuts" class="keyboard-hints"><kbd>A–E</kbd> ou <kbd>1–5</kbd> para selecionar · <kbd>Enter</kbd> para confirmar · <kbd>←</kbd> <kbd>→</kbd> para navegar</p>
         <section id="feedback" class="feedback" aria-live="polite" aria-atomic="true" tabindex="-1" hidden>
           <p id="feedback-status" class="feedback-status"></p>
           <h2 id="feedback-key" class="feedback-key"></h2>
@@ -415,7 +420,7 @@
           </div>
           <div class="question-navigation-actions">
             <button id="confirm-answer" class="button button-primary" type="button" aria-keyshortcuts="Enter" disabled>Confirmar resposta</button>
-            <button id="next-question" class="button button-secondary" type="button" aria-keyshortcuts="ArrowRight" disabled>Próxima questão</button>
+            <button id="next-question" class="button button-secondary" type="button" disabled>Próxima questão</button>
           </div>
         </div>
         <button id="consult-material" class="button button-secondary consult-material" type="button" aria-haspopup="dialog">Consultar legislação e material pertinente</button>
