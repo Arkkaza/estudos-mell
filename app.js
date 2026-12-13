@@ -9,8 +9,8 @@ import {
   summarize,
 } from './game.js?v=10';
 import { exams, pgmEssentialExam, planExam } from './exams.js?v=15';
-import { setProfileControlsLocked } from './performance.js?v=12';
-import { onProfileProgressChange, profileState, recordPerformance, resetProfileProgress, setErrorReason, setReviewMark, toggleReadequationMark } from './profiles.js?v=11';
+import { setProfileControlsLocked } from './performance.js?v=13';
+import { onProfileProgressChange, profileState, reactivateQuestions, recordPerformance, resetProfileProgress, setErrorReason, setReviewMark, toggleReadequationMark } from './profiles.js?v=12';
 
 import { accuracy, reviewGroups, reviewSuggestions, selectReviewQuestions } from './study-review.js?v=1';
 
@@ -126,6 +126,51 @@ function refreshQuantityButtons() {
   }
 }
 
+const reactivateButton = byId('reactivate-selected');
+const reactivateNote = byId('reactivate-note');
+let selectedAnswered = [];
+let reactivating = false;
+
+function updateReactivation(pool, state) {
+  const limited = discipline.value || topics.size || questionKind.value ||
+    questionEducation.value || questionImportance.value || reviewFilter.value || reasonFilter.value;
+  selectedAnswered = limited ? pool.filter(q => state.answered.has(q.id)) : [];
+  const count = selectedAnswered.length;
+  reactivateButton.disabled = reactivating || !count;
+  reactivateNote.textContent = !limited
+    ? 'Selecione uma matéria ou aplique um filtro para reativar questões no Modo Sem Repetição.'
+    : count
+      ? `${integer.format(count)} ${count === 1 ? 'questão respondida' : 'questões respondidas'} na seleção. O desempenho será preservado.`
+      : 'Nenhuma questão respondida nesta seleção.';
+}
+
+reactivateButton.addEventListener('click', async () => {
+  if (reactivating || !selectedAnswered.length) return;
+  const ids = selectedAnswered.map(q => q.id);
+  const subjects = [...new Set(selectedAnswered.map(q => q.discipline))];
+  const scope = subjects.length <= 3 ? subjects.join(', ') : subjects.length + ' matérias';
+  const { active } = profileState();
+  const label = integer.format(ids.length) + (ids.length === 1 ? ' questão' : ' questões');
+  if (!window.confirm(`Reativar ${label} no Modo Sem Repetição para “${active.name}”?
+
+${scope}
+Somente as questões respondidas dos filtros selecionados voltarão ao sorteio. O placar e as marcações serão preservados.`)) return;
+  reactivating = true;
+  reactivateButton.disabled = true;
+  let message;
+  try {
+    await reactivateQuestions(ids);
+    message = label + (ids.length === 1 ? ' reativada.' : ' reativadas.');
+    if (!profileState().savedLocally) message += ' Alteração válida apenas nesta sessão.';
+  } catch {
+    message = 'Não foi possível reativar as questões. Tente novamente.';
+  } finally {
+    reactivating = false;
+    updateScope();
+    if (profileState().active.id === active.id) reactivateNote.textContent = message;
+  }
+});
+
 function updateScope() {
   const scoped = filterQuestions(eligibleQuestions, { discipline: discipline.value });
   const filtered = filterStudyQuestions(scoped, { topics, subtopics });
@@ -136,6 +181,7 @@ function updateScope() {
   const reason = reasonFilter.value;
   reviewPool = filtered.filter(({ id }) => (!queue || queue.has(id)) &&
     (!reason || state.errorReasons.get(id) === reason));
+  updateReactivation(reviewPool, state);
   const spaced = roundSelection.value === 'spaced';
   candidates = spaced ? dueReviews(reviewPool, state) : (queue || reason ? reviewPool : filterByHistory(reviewPool));
 

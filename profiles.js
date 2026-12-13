@@ -267,6 +267,12 @@ export function toggleReadequationMark(id) {
   });
 }
 
+export function reactivateQuestions(ids) {
+  return updateProgress(({ answered }) => {
+    for (const id of ids) answered.delete(id);
+  });
+}
+
 export function resetProfileProgress({ score, answered, review }) {
   return updateProgress((progress) => {
     if (score) progress.scores.clear();

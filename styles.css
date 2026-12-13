@@ -707,3 +707,7 @@ html { scroll-padding-top: 9.75rem; }
 .button-danger { color: #fff; background: #9c3735; }
 .button-danger:hover { background: #7d2927; }
 @media (max-width: 24rem) { .profile-controls { grid-template-columns: 1fr; } }
+
+.reactivate-content { margin-top: 1rem; grid-column: 1 / -1; }
+.reactivate-content .button { width: 100%; white-space: normal; }
+.reactivate-content .performance-context { font-size: .875rem; line-height: 1.45; }
