@@ -1107,6 +1107,7 @@ async function loadBank() {
       ...question,
       kind: question.kind ?? (/^questões inéditas\b/iu.test(question.source?.exam || '') ? 'unpublished' : 'original'),
     }));
+    byId('open-map').disabled = !questions.length;
     const disciplines = filterLabels(questions, 'discipline');
     activity.disabled = clearFilters.disabled = questionKind.disabled = questionEducation.disabled = questionImportance.disabled =
       reviewFilter.disabled = questions.length === 0;
@@ -1129,3 +1130,98 @@ async function loadBank() {
 }
 
 loadBank();
+
+// Independent of the current round and its selection filters.
+{
+  const dialog = byId('study-map');
+  const filters = ['branch', 'topic', 'sub'].map(key => byId('map-' + key));
+  const level = byId('map-level');
+  const status = byId('map-state');
+  const order = byId('map-order');
+  const attempts = row => row.correct + row.wrong;
+  const unseen = row => !attempts(row) && !row.answered;
+  const errorRate = row => attempts(row) ? row.wrong / attempts(row) : -1;
+  const names = row => row.path.map(label => label || 'Sem classificação');
+  const alphabetical = (a,b) => collator.compare(names(a).join(' › '), names(b).join(' › '));
+  let levels;
+
+  function render() {
+    const depth = Number(level.value);
+    const groups = [...levels[depth].values()].filter(row =>
+      filters.every((field,i) => !field.value || field.value === JSON.stringify(row.path.slice(0,i+1))));
+    const matches = [() => true, r => r.wrong > 0, unseen, r => !unseen(r)][status.value];
+    const rows = groups.filter(matches);
+    const byError = (a,b) => errorRate(b) - errorRate(a) || b.wrong - a.wrong;
+    const sort = [byError, (a,b) => Number(unseen(b)) - Number(unseen(a)) || byError(a,b),
+      (a,b) => b.answered - a.answered || attempts(b) - attempts(a), alphabetical][order.value];
+    rows.sort((a,b) => sort(a,b) || alphabetical(a,b));
+    byId('map-summary').textContent = rows.length
+      ? integer.format(rows.length) + (rows.length === 1 ? ' assunto' : ' assuntos') + ' · ' +
+        integer.format(rows.filter(unseen).length) + ' sem respostas'
+      : 'Nenhum assunto para estes filtros.';
+    const body = byId('map-rows');
+    const headers = body.closest('table').tHead.rows[0].cells;
+    const fragment = document.createDocumentFragment();
+    for (const row of rows) {
+      const tr = document.createElement('tr');
+      tr.className = unseen(row) ? 'unseen' : row.wrong ? 'has-errors' : '';
+      const title = document.createElement('th');
+      title.scope = 'row';
+      const path = names(row);
+      title.textContent = path.pop();
+      if (unseen(row)) path.push('Sem respostas');
+      else if (!attempts(row)) path.push('Sem taxas registradas');
+      if (path.length) {
+        const detail = document.createElement('small');
+        detail.textContent = path.join(' › ');
+        title.append(detail);
+      }
+      tr.append(title);
+      const total = attempts(row);
+      for (const value of [integer.format(row.answered), integer.format(total),
+        total ? percent.format(accuracy(row)) : '—', total ? percent.format(errorRate(row)) : '—']) {
+        const cell = tr.insertCell();
+        cell.dataset.label = headers[cell.cellIndex].textContent;
+        cell.textContent = value;
+      }
+      fragment.append(tr);
+    }
+    body.replaceChildren(fragment);
+  }
+
+  function refresh(changed = -1) {
+    let prefix = [];
+    filters.forEach((field,i) => {
+      if (i > changed) {
+        const options = [...levels[i].values()].filter(row => prefix.every((v,j) => row.path[j] === v))
+          .sort(alphabetical).map(row => new Option(names(row).slice(prefix.length).join(' › '), JSON.stringify(row.path)));
+        const previous = field.value;
+        field.replaceChildren(new Option('Todos', ''), ...options);
+        if (changed === -1 && options.some(option => option.value === previous)) field.value = previous;
+      }
+      if (field.value) prefix = JSON.parse(field.value);
+    });
+    for (const option of level.options) option.disabled = option.index < prefix.length - 1;
+    if (changed >= 0 || level.selectedOptions[0].disabled) level.value = String(Math.min(prefix.length,2));
+    render();
+  }
+
+  function loadMap() {
+    const state = profileState();
+    levels = reviewGroups(questions, state);
+    byId('map-profile').textContent = 'Perfil de ' + state.active.name + ' · Todo o histórico';
+    refresh();
+  }
+  byId('open-map').addEventListener('click', () => {
+    loadMap();
+    dialog.showModal();
+    dialog.scrollTop = 0;
+  });
+  onProfileProgressChange(() => { if (dialog.open) loadMap(); });
+  filters.forEach((field,i) => field.addEventListener('change', () => refresh(i)));
+  for (const field of [level, status, order]) field.addEventListener('change', render);
+  byId('map-clear').addEventListener('click', () => {
+    for (const field of [...filters,level,status,order]) field.selectedIndex = 0;
+    refresh();
+  });
+}

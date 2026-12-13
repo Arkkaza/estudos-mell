@@ -6,8 +6,8 @@
   <meta name="theme-color" content="#f4f3ed">
   <meta name="description" content="Treino para concursos com questões jurídicas da FAFIPA e correção imediata.">
   <title>FAFIPA Jurídico · Treino para concursos</title>
-  <link rel="stylesheet" href="./styles.css?v=21">
-  <script type="module" src="./app.js?v=26"></script>
+  <link rel="stylesheet" href="./styles.css?v=22">
+  <script type="module" src="./app.js?v=27"></script>
 </head>
 <body>
   <header class="site-header">
@@ -16,7 +16,10 @@
         <span class="brand-mark" aria-hidden="true">§</span>
         <span>FAFIPA <span class="brand-detail">Jurídico</span></span>
       </div>
-      <button id="open-performance" type="button" class="button button-secondary">Desempenho</button>
+      <div class="header-reports">
+        <button id="open-performance" type="button" class="button button-secondary">Desempenho</button>
+        <button id="open-map" type="button" class="button button-secondary" aria-haspopup="dialog" disabled>Mapa de estudos</button>
+      </div>
     </div>
     <div class="shell accuracy-bar">
       <div class="accuracy-caption">
@@ -32,6 +35,33 @@
       <div class="accuracy-scale" aria-hidden="true"><span>0%</span><span>100%</span></div>
     </div>
   </header>
+
+  <dialog id="study-map" aria-labelledby="map-title">
+    <div class="performance-heading">
+      <h2 id="map-title">Mapa de estudos</h2>
+      <form method="dialog"><button class="button button-secondary" autofocus>Fechar</button></form>
+    </div>
+    <p id="map-profile" class="performance-context"></p>
+    <div class="performance-filters" role="group" aria-label="Filtros do mapa">
+      <div class="form-field"><label for="map-branch">Ramo</label><div class="select-wrap"><select id="map-branch"></select></div></div>
+      <div class="form-field"><label for="map-topic">Tema</label><div class="select-wrap"><select id="map-topic"></select></div></div>
+      <div class="form-field"><label for="map-sub">Subtema</label><div class="select-wrap"><select id="map-sub"></select></div></div>
+      <div class="form-field"><label for="map-level">Agrupar por</label><div class="select-wrap"><select id="map-level"><option value="0">Ramo</option><option value="1">Tema</option><option value="2">Subtema</option></select></div></div>
+      <div class="form-field"><label for="map-state">Situação</label><div class="select-wrap"><select id="map-state"><option value="0">Todas</option><option value="1">Com erros</option><option value="2">Sem respostas</option><option value="3">Com respostas</option></select></div></div>
+      <div class="form-field"><label for="map-order">Ordenar por</label><div class="select-wrap"><select id="map-order"><option value="0">Maior taxa de erro</option><option value="1">Sem respostas primeiro</option><option value="2">Mais respondidas</option><option value="3">Ordem alfabética</option></select></div></div>
+    </div>
+    <div class="performance-heading">
+      <strong id="map-summary" role="status"></strong>
+      <button id="map-clear" type="button" class="button button-secondary">Limpar filtros</button>
+    </div>
+    <p class="performance-context" id="map-note">“Respondidas” mostra as questões distintas ainda marcadas no modo Sem Repetição. Reativá-las reduz essa contagem. As taxas consideram todas as tentativas confirmadas, inclusive repetições. O traço indica ausência de taxa.</p>
+    <div class="performance-table">
+      <table aria-label="Desempenho por assunto" aria-describedby="map-note">
+        <thead><tr><th scope="col">Assunto</th><th scope="col">Respondidas</th><th scope="col">Tentativas</th><th scope="col">Acerto</th><th scope="col">Erro</th></tr></thead>
+        <tbody id="map-rows"></tbody>
+      </table>
+    </div>
+  </dialog>
 
   <dialog id="performance-dialog" aria-labelledby="performance-title">
     <div class="performance-heading">
