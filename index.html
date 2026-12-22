@@ -4,17 +4,17 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f4f3ed">
-  <meta name="description" content="Treino para concursos com questões jurídicas da FAFIPA e correção imediata.">
-  <title>FAFIPA Jurídico · Treino para concursos</title>
-  <link rel="stylesheet" href="./styles.css?v=22">
-  <script type="module" src="./app.js?v=27"></script>
+  <meta name="description" content="Questões de concurso, mapa de estudos e simulados por edital.">
+  <title>Lex - Questões de Concurso</title>
+  <link rel="stylesheet" href="./styles.css?v=23">
+  <script type="module" src="./app.js?v=28"></script>
 </head>
 <body>
   <header class="site-header">
     <div class="shell header-inner">
       <div class="brand">
         <span class="brand-mark" aria-hidden="true">§</span>
-        <span>FAFIPA <span class="brand-detail">Jurídico</span></span>
+        <span>Lex <span class="brand-detail">- Questões de Concurso</span></span>
       </div>
       <div class="header-reports">
         <button id="open-performance" type="button" class="button button-secondary">Desempenho</button>
@@ -43,6 +43,7 @@
     </div>
     <p id="map-profile" class="performance-context"></p>
     <div class="performance-filters" role="group" aria-label="Filtros do mapa">
+      <div class="form-field"><label for="map-job">Cargo</label><div class="select-wrap"><select id="map-job"><option value="">Todos</option><option value="pgm">Procurador Municipal - PGM</option><option value="analista">Analista Tributário</option><option value="auditor">Auditor Fiscal</option></select></div></div>
       <div class="form-field"><label for="map-branch">Ramo</label><div class="select-wrap"><select id="map-branch"></select></div></div>
       <div class="form-field"><label for="map-topic">Tema</label><div class="select-wrap"><select id="map-topic"></select></div></div>
       <div class="form-field"><label for="map-sub">Subtema</label><div class="select-wrap"><select id="map-sub"></select></div></div>
@@ -50,10 +51,20 @@
       <div class="form-field"><label for="map-state">Situação</label><div class="select-wrap"><select id="map-state"><option value="0">Todas</option><option value="1">Com erros</option><option value="2">Sem respostas</option><option value="3">Com respostas</option></select></div></div>
       <div class="form-field"><label for="map-order">Ordenar por</label><div class="select-wrap"><select id="map-order"><option value="0">Maior taxa de erro</option><option value="1">Sem respostas primeiro</option><option value="2">Mais respondidas</option><option value="3">Ordem alfabética</option></select></div></div>
     </div>
+    <label class="session-mode" id="map-extra-field"><input type="checkbox" id="map-extra" checked> Incluir exercícios complementares da Receita</label>
     <div class="performance-heading">
       <strong id="map-summary" role="status"></strong>
       <button id="map-clear" type="button" class="button button-secondary">Limpar filtros</button>
     </div>
+    <div class="map-actions">
+      <div>
+        <strong id="map-count" role="status"></strong>
+        <div><button type="button" class="text-button" id="map-all">Selecionar visíveis</button> · <button type="button" class="text-button" id="map-none">Desmarcar tudo</button></div>
+      </div>
+      <label>Questões <input type="number" id="map-size" min="1" value="10" step="1" required></label>
+      <button id="map-start" type="button" class="button button-primary" disabled>Gerar simulado</button>
+    </div>
+    <p id="map-help" class="performance-context"></p>
     <p class="performance-context" id="map-note">“Respondidas” mostra as questões distintas ainda marcadas no modo Sem Repetição. Reativá-las reduz essa contagem. As taxas consideram todas as tentativas confirmadas, inclusive repetições. O traço indica ausência de taxa.</p>
     <div class="performance-table">
       <table aria-label="Desempenho por assunto" aria-describedby="map-note">
@@ -158,8 +169,8 @@
       <section class="hero" aria-labelledby="setup-title">
         <div class="hero-content">
           <p class="eyebrow hero-eyebrow">Modo estudo</p>
-          <h1 id="setup-title" tabindex="-1">Estude Direito<br><em>questão por questão.</em></h1>
-          <p class="hero-description">Pratique com questões da FAFIPA e exercícios inéditos no padrão da banca, com correção imediata.</p>
+          <h1 id="setup-title" tabindex="-1">Estude para concursos<br><em>questão por questão.</em></h1>
+          <p class="hero-description">Treine por assunto, revise seus erros ou faça um simulado por edital.</p>
         </div>
       </section>
 
@@ -179,8 +190,14 @@
             <select id="activity" disabled>
               <option value="">Estudo por filtros</option>
               <optgroup label="Simulados por edital">
-                <option value="pgm">Procurador do Município · PGM Curitiba</option>
+                <option value="pgm">Procurador Municipal - PGM Curitiba</option>
                 <option value="agente">Agente Administrativo de Curitiba</option>
+              </optgroup>
+              <optgroup label="Receita Federal · FGV 2026">
+                <option value="analistaManhã">Analista Tributário · Manhã</option>
+                <option value="analistaTarde">Analista Tributário · Tarde</option>
+                <option value="auditorManhã">Auditor Fiscal · Manhã</option>
+                <option value="auditorTarde">Auditor Fiscal · Tarde</option>
               </optgroup>
             </select>
           </div>
@@ -324,7 +341,8 @@
       <form id="exam-form" class="setup-grid" hidden>
         <section class="panel filters-panel" aria-labelledby="exam-title">
           <h2 id="exam-title">Distribuição por matéria</h2>
-          <p class="exam-reference"><a id="exam-reference" target="_blank" rel="noopener"></a> · Prova objetiva</p>
+          <p class="exam-reference"><a id="exam-reference" target="_blank" rel="noopener"></a></p>
+          <p class="performance-context" id="exam-info"></p>
           <div class="exam-table">
             <table aria-labelledby="exam-title">
               <thead><tr><th scope="col">Matéria</th><th scope="col">No edital</th><th scope="col">Disponíveis</th></tr></thead>
@@ -334,6 +352,10 @@
         </section>
         <section class="panel round-panel" aria-labelledby="exam-round-title">
           <h2 id="exam-round-title">Seu simulado</h2>
+          <div class="exam-option" id="exam-extra-field" hidden>
+            <label class="session-mode"><input type="checkbox" id="exam-extra" checked> Incluir exercícios complementares</label>
+            <p class="performance-context">Questões autorais do Lex para completar as disciplinas com pouca cobertura. A distribuição segue a FGV. O acervo também contém questões de outras bancas e níveis.</p>
+          </div>
           <div id="exam-format-field" class="form-field exam-option" hidden>
             <label for="exam-format">Formato do simulado</label>
             <div class="select-wrap">
@@ -398,6 +420,11 @@
         <progress id="round-progress" value="0" max="1" aria-label="Progresso da rodada"></progress>
       </section>
 
+      <details id="essay-panel" class="panel writing" hidden>
+        <summary>Prova discursiva</summary>
+        <p>Escreva de 20 a 30 linhas por resposta, usando Enter para separar as linhas. O tempo é compartilhado com a objetiva. Propostas autorais para treino, sem correção automática.</p>
+        <div id="essay-fields"></div>
+      </details>
       <nav class="question-nav" aria-label="Navegação entre questões">
         <button id="question-prev" type="button" class="button button-secondary" aria-keyshortcuts="ArrowLeft">← Voltar</button>
         <span id="question-state" role="status"></span>
@@ -480,6 +507,8 @@
             <dd id="result-percent">0%</dd>
           </div>
         </dl>
+        <p id="exam-points" class="performance-context" hidden></p>
+        <details id="essay-results" class="writing" hidden><summary>Rever respostas discursivas</summary><div id="essay-copy"></div></details>
         <section class="result-answer-key" aria-labelledby="result-answer-title">
           <h2 id="result-answer-title">Gabarito da rodada</h2>
           <ol id="result-answer-links"></ol>
@@ -554,10 +583,10 @@
 
   <footer class="site-footer">
     <div class="shell footer-inner">
-      <span>FAFIPA Jurídico</span>
+      <span>Lex - Questões de Concurso</span>
       <p class="bank-summary">
         <span><strong id="bank-count">—</strong> questões jogáveis<span id="catalog-summary" hidden> de <strong id="catalog-count"></strong> catalogadas</span></span>
-        <span><strong id="branch-count">—</strong> ramos do Direito</span>
+        <span><strong id="branch-count">—</strong> ramos de estudo</span>
       </p>
     </div>
   </footer>

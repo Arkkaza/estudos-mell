@@ -1,3 +1,4 @@
+import { revenue } from './cargos.js?v=1';
 import { questionKey, shuffled } from './game.js?v=10';
 
 function disciplines(...names) {
@@ -70,6 +71,7 @@ export const exams = {
       ['Conhecimentos Específicos', 20, agentSpecifics],
     ],
   },
+  ...revenue,
 };
 
 export const pgmEssentialExam = {
@@ -86,6 +88,15 @@ export function planExam(exam, questions, origin = '', random) {
     for (const question of random ? shuffled(candidates, random) : candidates) {
       const key = questionKey(question);
       if (!groups.has(key)) groups.set(key, question);
+    }
+    // Reserve a first pass through each component of a combined module.
+    if (exam.job === 'analista' && (name === 'Direito Tributário e Previdenciário' || name.endsWith('e Finanças Públicas'))) {
+      const first = new Map();
+      for (const [id, q] of groups) {
+        const part = q.discipline === 'Direito Previdenciário' || q.discipline === 'Administração Pública';
+        if (!first.has(part)) first.set(part, [id,q]);
+      }
+      return { name, quota, groups: new Map([...first.values(), ...groups]), filled: 0 };
     }
     return { name, quota, groups, filled: 0 };
   });

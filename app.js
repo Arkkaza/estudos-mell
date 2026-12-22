@@ -1,3 +1,6 @@
+import {supplement} from './complemento.js?v=1';
+import {positions,inProgram} from './cargos.js?v=1';
+import {prioritize,leafKey} from './map-review.js?v=1';
 import {
   availableCount,
   createRound,
@@ -8,7 +11,7 @@ import {
   prepareRound,
   summarize,
 } from './game.js?v=10';
-import { exams, pgmEssentialExam, planExam } from './exams.js?v=15';
+import { exams, pgmEssentialExam, planExam } from './exams.js?v=16';
 import { setProfileControlsLocked } from './performance.js?v=13';
 import { onProfileProgressChange, profileState, reactivateQuestions, recordPerformance, resetProfileProgress, setErrorReason, setReviewMark, toggleReadequationMark } from './profiles.js?v=12';
 
@@ -102,6 +105,8 @@ const prevButton = byId('question-prev');
 const forwardButton = byId('question-forward');
 let selectedId = '';
 let activeProfileId = profileState().active.id;
+let fromMap = false;
+let currentExam = null;
 let examStartedAt = null;
 let examElapsed = null;
 let examLimit = null;
@@ -346,9 +351,13 @@ function selectedExam() {
   return exams[activity.value];
 }
 
+function examBank(exam) {
+  return exam.job && byId('exam-extra').checked ? questions.concat(supplement) : questions;
+}
+
 function planSelectedExam(exam, random) {
   const errors = examOnlyErrors.checked ? profileState().errors : null;
-  const pool = questions.filter((question) => matchesImportance(question, examImportance.value));
+  const pool = examBank(exam).filter((question) => matchesImportance(question, examImportance.value));
   return planExam(exam, filterByHistory(pool, errors), examOrigin.value, random);
 }
 
@@ -369,6 +378,11 @@ function updateExam() {
   startExam.disabled = playAgain.disabled = count === 0;
 
   const reference = byId('exam-reference');
+  byId('exam-info').textContent = exam.job
+    ? exam.hours + ' · 240 minutos · ' + total + ' objetivas de peso ' + exam.weight +
+      (exam.essays.length ? ' + ' + exam.essays.length + (exam.essays.length === 1 ? ' discursiva' : ' discursivas') + ' de 30 pontos cada, no mesmo turno.' : '.') +
+      ' Treino com o acervo disponível. ' + (missing ? 'Simulado parcial. As vagas em falta não são transferidas para outras matérias.' : '')
+    : 'Prova objetiva';
   reference.href = exam.url;
   reference.textContent = exam.notice;
   byId('exam-distribution').replaceChildren(...distribution.map(({ name, quota, available, filled }) => {
@@ -464,7 +478,7 @@ function renderCoverageNode(label, node) {
 function renderCoverage() {
   const exam = exams[coverageExam.value];
   const { active, answered } = profileState();
-  const pool = questions.filter(exam.accepts);
+  const pool = examBank(exam).filter(q => exam.accepts(q) && exam.subjects.some(([, ,test]) => test(q)));
   byId('coverage-scope').textContent = `${exam.notice} · ${active.name} · Todas as questões aptas para este edital`;
   byId('coverage-list').replaceChildren(...exam.subjects.map(([name, , matches]) => {
     const tree = coverageTree(pool.filter(matches), answered);
@@ -517,12 +531,19 @@ activity.addEventListener('change', () => {
   examForm.hidden = !activity.value;
   byId('exam-format-field').hidden = activity.value !== 'pgm';
   const exam = selectedExam();
+  byId('exam-extra-field').hidden = !exam?.job;
+  if (exam?.job || activity.dataset.revenue === 'yes') {
+    examCountdown.checked = Boolean(exam?.job);
+    examCountdown.dispatchEvent(new Event('change'));
+  }
+  activity.dataset.revenue = exam?.job ? 'yes' : 'no';
   examLimitInput.value = exam?.minutes ?? '';
   byId('exam-limit-hint').textContent = exam
     ? `Padrão do edital: ${exam.minutes} min. Ao zerar, o simulado é encerrado.`
     : '';
   updateExam();
 });
+byId('exam-extra').addEventListener('change', updateExam);
 examOrigin.addEventListener('change', updateExam);
 examImportance.addEventListener('change', updateExam);
 examFormat.addEventListener('change', updateExam);
@@ -561,7 +582,9 @@ function showView(view, heading) {
 
 function showSetup() {
   stopExamTimer();
+  fromMap = false;
   round = [];
+  updateExam();
   answers.clear();
   drafts.clear();
   showView(setupView, byId('setup-title'));
@@ -756,8 +779,30 @@ revealOptions.addEventListener('click', () => {
   optionList.querySelector('.option-input')?.focus();
 });
 
+function setupEssays(prompts) {
+  const panel = byId('essay-panel');
+  panel.hidden = !prompts.length;
+  panel.open = false;
+  panel.querySelector('summary').textContent = 'Prova discursiva · ' + prompts.length + (prompts.length === 1 ? ' questão' : ' questões');
+  byId('essay-fields').replaceChildren(...prompts.map(([name,prompt],i) => {
+    const label = makeElement('label','',(i+1) + '. ' + name + ' — ' + prompt);
+    const box = document.createElement('textarea');
+    box.rows = 10;
+    const count = makeElement('small','','0 linhas');
+    box.oninput = () => {
+      const n = box.value.trimEnd().split('\n').length;
+      count.textContent = box.value.trim() ? n + ' linhas' + (n < 20 || n > 30 ? ' · fora do intervalo' : '') : '0 linhas';
+    };
+    label.append(box,count);
+    return label;
+  }));
+}
+
 function beginRound(questionsInRound, scope, timing = null) {
   const isExam = timing !== null;
+  fromMap = Boolean(timing?.map);
+  currentExam = timing?.exam ?? null;
+  setupEssays(currentExam?.essays ?? []);
   roundStudyOptions = isExam ? {} : {
     schedule: roundSelection.value === 'spaced' || byId('schedule-reviews').checked,
     reasons: byId('track-error-reasons').checked,
@@ -769,7 +814,7 @@ function beginRound(questionsInRound, scope, timing = null) {
   answers.clear();
   drafts.clear();
   questionIndex = 0;
-  const isReview = isExam ? examOnlyErrors.checked : Boolean(reviewFilter.value || reasonFilter.value || roundSelection.value === 'spaced');
+  const isReview = isExam ? !fromMap && examOnlyErrors.checked : Boolean(reviewFilter.value || reasonFilter.value || roundSelection.value === 'spaced');
   if (omitAnswered.checked && !isReview) scope.add('Modo Sem Repetição');
   byId('quiz-scope').textContent = [...scope].join(' › ');
   byId('quiz-mode').textContent = isExam ? 'Simulado' : 'Modo estudo';
@@ -824,7 +869,7 @@ function beginExam() {
   if (examOnlyErrors.checked) scope.add('Só erradas');
   if (plan.questions.length < plan.total) scope.add(`${plan.questions.length} de ${plan.total} questões`);
   const limit = examCountdown.checked ? examLimitInput.valueAsNumber * 60_000 : null;
-  beginRound(prepareRound(plan.questions), scope, { limit });
+  beginRound(prepareRound(plan.questions), scope, { limit, exam });
 }
 
 setupForm.addEventListener('submit', (event) => {
@@ -950,7 +995,7 @@ confirmAnswer.addEventListener('click', async () => {
 
   answer.inDoubt = answer.isCorrect && answerInDoubt.checked;
   answers.set(questionIndex, answer);
-  if (elapsed !== null && answers.size === round.length) finishExamTimer(elapsed);
+  if (elapsed !== null && answers.size === round.length && !currentExam?.essays?.length) finishExamTimer(elapsed);
   renderConfirmed(question, answer);
   nextQuestion.textContent = answers.size === round.length ? 'Ver resultado'
     : forwardButton.disabled ? 'Ir à questão pendente' : 'Próxima questão';
@@ -1039,9 +1084,21 @@ resultAnswerLinks.addEventListener('click', (event) => {
 function showResult() {
   const result = summarize([...answers.values()]);
   const unanswered = round.length - answers.size;
-  const expired = unanswered > 0;
-  byId('result-title').textContent = expired ? 'Tempo esgotado' : activity.value ? 'Simulado concluído' : 'Rodada concluída';
-  playAgain.textContent = activity.value ? 'Gerar outro simulado' : 'Jogar outra rodada';
+  const expired = unanswered > 0 || (examLimit !== null && examElapsed === examLimit);
+  if (fromMap) {
+    playAgain.disabled = false;
+    byId('replay-status').hidden = true;
+  }
+  const exam = currentExam;
+  setOptionalText(byId('exam-points'),exam?.job
+    ? 'Objetiva · ' + result.correct * exam.weight + ' de ' + round.length * exam.weight + ' pontos disponíveis neste treino. ' +
+      'Valor do módulo completo no edital — ' + exam.subjects.reduce((n,[,quota]) => n + quota * exam.weight,0) + ' pontos.'
+    : '');
+  byId('essay-results').hidden = !exam?.essays?.length;
+  byId('essay-copy').replaceChildren(...[...byId('essay-fields').querySelectorAll('textarea')].flatMap((box,i) =>
+    [makeElement('p','',exam.essays[i].join(' — ')),makeElement('p','',box.value || 'Em branco')]));
+  byId('result-title').textContent = expired ? 'Tempo esgotado' : fromMap || activity.value ? 'Simulado concluído' : 'Rodada concluída';
+  playAgain.textContent = fromMap ? 'Voltar ao mapa' : activity.value ? 'Gerar outro simulado' : 'Jogar outra rodada';
   byId('result-correct').textContent = integer.format(result.correct);
   byId('result-wrong').textContent = integer.format(result.wrong);
   byId('result-percent').textContent = percent.format(expired ? result.correct / round.length : result.percentage);
@@ -1077,7 +1134,15 @@ prevButton.addEventListener('click', () => navigateQuestion(questionIndex - 1));
 forwardButton.addEventListener('click', () => navigateQuestion(questionIndex + 1));
 nextQuestion.addEventListener('click', () => {
   if (nextQuestion.disabled || finishExpiredExam(examTimeElapsed())) return;
-  if (answers.size === round.length) return showResult();
+  if (answers.size === round.length) {
+    if (currentExam?.essays?.length) {
+      if (!window.confirm('Finalizar o turno e entregar as respostas discursivas como estão?')) return;
+      const elapsed = examTimeElapsed();
+      if (elapsed === null || finishExpiredExam(elapsed)) return;
+      finishExamTimer(elapsed);
+    }
+    return showResult();
+  }
   navigateQuestion(forwardButton.disabled
     ? round.findIndex((_, index) => !answers.has(index)) : questionIndex + 1);
 });
@@ -1085,13 +1150,16 @@ nextQuestion.addEventListener('click', () => {
 byId('quiz-back').addEventListener('click', () => {
   rememberSelection();
   const isUntouched = !answers.size && ![...drafts.values()].some(d => d.selectedId || d.doubt || d.crossed.length);
-  if (isUntouched || window.confirm('Encerrar esta rodada e voltar aos filtros?')) {
+  if ((isUntouched && ![...byId('essay-fields').querySelectorAll('textarea')].some(t=>t.value)) || window.confirm('Encerrar esta rodada e voltar aos filtros?')) {
     showSetup();
   }
 });
 byId('change-filters').addEventListener('click', showSetup);
 playAgain.addEventListener('click', () => {
-  if (activity.value) beginExam();
+  if (fromMap) {
+    showSetup();
+    byId('open-map').click();
+  } else if (activity.value) beginExam();
   else if (candidateCount) beginStudyRound(Math.min(round.length, candidateCount));
 });
 
@@ -1144,6 +1212,53 @@ loadBank();
   const names = row => row.path.map(label => label || 'Sem classificação');
   const alphabetical = (a,b) => collator.compare(names(a).join(' › '), names(b).join(' › '));
   let levels;
+  const job = byId('map-job');
+  const size = byId('map-size');
+  const start = byId('map-start');
+  const selected = new Set();
+  let bank, visible, profile, preferred = 10;
+  function getPool() {
+    return filterByHistory(bank.filter(q => selected.has(leafKey(q))));
+  }
+  function syncSize() {
+    const count = availableCount(getPool());
+    size.max = String(count);
+    size.disabled = !count;
+    size.value = count ? String(Math.min(preferred,count)) : '';
+    start.disabled = !count || !quizView.hidden;
+    byId('map-count').textContent = selected.size
+      ? integer.format(selected.size) + (selected.size === 1 ? ' subtema · ' : ' subtemas · ') + integer.format(count) + (count === 1 ? ' disponível' : ' disponíveis')
+      : 'Marque os assuntos para revisar';
+    byId('map-none').disabled = !selected.size;
+    byId('map-all').disabled = !visible.length;
+    byId('map-help').textContent = !quizView.hidden ? 'Termine a rodada atual para iniciar outra.' :
+      'O simulado alterna subtemas com maior taxa de erro e subtemas sem respostas. A seleção permanece ao filtrar. Mudar de cargo limpa a seleção.' +
+      (omitAnswered.checked ? ' Sem Repetição ativo. Questões já respondidas ficam de fora.' : '');
+  }
+  size.addEventListener('input', () => {
+    if (size.validity.valid) preferred = size.valueAsNumber;
+  });
+  byId('map-all').onclick = () => {
+    for (const row of visible) for (const key of row.keys) selected.add(key);
+    render();
+  };
+  byId('map-none').onclick = () => { selected.clear(); render(); };
+  job.onchange = () => {
+    selected.clear();
+    for (const field of [...filters,level,status,order]) field.selectedIndex = 0;
+    loadMap();
+  };
+  byId('map-extra').onchange = job.onchange;
+  start.onclick = () => {
+    if (!size.reportValidity() || !quizView.hidden) return;
+    const pool = getPool();
+    const list = prioritize(pool,levels,size.valueAsNumber);
+    if (!list.length) return syncSize();
+    const scope = new Set(['Mapa de estudos',positions[job.value] || 'Todos os cargos',selected.size + (selected.size === 1 ? ' subtema' : ' subtemas')]);
+    dialog.close();
+    beginRound(prepareRound(list),scope,{map:true});
+  };
+
 
   function render() {
     const depth = Number(level.value);
@@ -1151,6 +1266,8 @@ loadBank();
       filters.every((field,i) => !field.value || field.value === JSON.stringify(row.path.slice(0,i+1))));
     const matches = [() => true, r => r.wrong > 0, unseen, r => !unseen(r)][status.value];
     const rows = groups.filter(matches);
+    visible = rows;
+    syncSize();
     const byError = (a,b) => errorRate(b) - errorRate(a) || b.wrong - a.wrong;
     const sort = [byError, (a,b) => Number(unseen(b)) - Number(unseen(a)) || byError(a,b),
       (a,b) => b.answered - a.answered || attempts(b) - attempts(a), alphabetical][order.value];
@@ -1168,13 +1285,25 @@ loadBank();
       const title = document.createElement('th');
       title.scope = 'row';
       const path = names(row);
-      title.textContent = path.pop();
+      const wrap = document.createElement('label');
+      const check = document.createElement('input');
+      check.type = 'checkbox';
+      const n = row.keys.filter(key => selected.has(key)).length;
+      check.checked = n === row.keys.length;
+      check.indeterminate = n > 0 && !check.checked;
+      check.onchange = () => {
+        for (const key of row.keys) check.checked ? selected.add(key) : selected.delete(key);
+        syncSize();
+      };
+      const caption = makeElement('span','',path.pop());
+      wrap.append(check,caption);
+      title.append(wrap);
       if (unseen(row)) path.push('Sem respostas');
       else if (!attempts(row)) path.push('Sem taxas registradas');
       if (path.length) {
         const detail = document.createElement('small');
         detail.textContent = path.join(' › ');
-        title.append(detail);
+        caption.append(detail);
       }
       tr.append(title);
       const total = attempts(row);
@@ -1208,8 +1337,23 @@ loadBank();
 
   function loadMap() {
     const state = profileState();
-    levels = reviewGroups(questions, state);
-    byId('map-profile').textContent = 'Perfil de ' + state.active.name + ' · Todo o histórico';
+    if (profile !== state.active.id) selected.clear();
+    profile = state.active.id;
+    byId('map-extra-field').hidden = job.value === 'pgm';
+    const includeExtra = job.value !== 'pgm' && byId('map-extra').checked;
+    const source = includeExtra ? questions.concat(supplement) : questions;
+    bank = source.filter(q => inProgram(q,job.value,exams.pgm));
+    const keys = new Set(bank.map(leafKey));
+    // Historical scores are recorded by path, with no per-attempt ID.
+    levels = reviewGroups(bank, {...state,scores:new Map([...state.scores].filter(([k]) => (!job.value && includeExtra) || keys.has(k)))});
+    for (const [key,leaf] of levels[2]) {
+      leaf.path.forEach((_,i) => {
+        const row = levels[i].get(JSON.stringify(leaf.path.slice(0,i+1)));
+        (row.keys ??= []).push(key);
+      });
+    }
+    byId('map-profile').textContent = 'Perfil de ' + state.active.name + ' · ' +
+      (job.value ? 'Assuntos do edital com questões disponíveis. As taxas usam o histórico do subtema em todos os treinos.' : 'Todo o histórico');
     refresh();
   }
   byId('open-map').addEventListener('click', () => {
