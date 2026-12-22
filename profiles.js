@@ -53,6 +53,29 @@ function readScores(entries) {
   return scores;
 }
 
+// Older profiles contain a single score history. FGV and supplemental
+// exercises now have their own recorded totals, while the overall history
+// continues to support the existing performance screen and backup format.
+function readBoardScores(saved) {
+  return new Map(['FGV', 'Lex'].map(board => [board, readScores(saved?.[board])]));
+}
+
+export function scoresForBoard(state, board) {
+  if (!board) return state.scores;
+  if (board === 'FGV') return state.boardScores.get('FGV');
+  const scores = new Map();
+  for (const [key, total] of state.scores) {
+    const residual = {...total};
+    for (const map of state.boardScores.values()) {
+      const entry = map.get(key);
+      if (!entry) continue;
+      for (const field of ['correct', 'wrong', 'uncertain']) residual[field] = Math.max(0, residual[field] - entry[field]);
+    }
+    if (residual.correct + residual.wrong) scores.set(key, residual);
+  }
+  return scores;
+}
+
 function readQuestionIds(values) {
   return new Set(Array.isArray(values) ? values.filter((key) => typeof key === 'string') : []);
 }
@@ -63,6 +86,7 @@ function readProgress(id) {
   const scores = saved?.scores ?? (id === defaultProfile.id ? read(legacyKey) : []);
   return {
     scores: readScores(scores),
+    boardScores: readBoardScores(saved?.boardScores),
     reviewSchedule: readReviewSchedule(saved?.reviewSchedule),
     errorReasons: readErrorReasons(saved?.errorReasons),
     answered: readQuestionIds(saved?.answered),
@@ -127,6 +151,8 @@ function serializeProgress(progress) {
     ...(progress.reviewSchedule.size ? { reviewSchedule: [...progress.reviewSchedule] } : {}),
     ...(progress.errorReasons.size ? { errorReasons: [...progress.errorReasons] } : {}),
     scores: [...progress.scores].map(([path, stats]) => [JSON.parse(path), stats]),
+    boardScores: Object.fromEntries([...progress.boardScores].map(([board, scores]) =>
+      [board, [...scores].map(([path, stats]) => [JSON.parse(path), stats])])),
     ...Object.fromEntries(questionLists.map((key) => [key, [...progress[key]]])),
   };
 }
@@ -155,6 +181,25 @@ function validateBackup(backup) {
     throw new Error('O arquivo contém dados de desempenho inválidos.');
   }
 
+  const boardScores = readBoardScores(saved.boardScores);
+  if (saved.boardScores !== undefined && (!saved.boardScores || typeof saved.boardScores !== 'object' ||
+      Object.keys(saved.boardScores).some(board => !boardScores.has(board)) ||
+      [...boardScores].some(([board, entries]) => {
+        const raw = saved.boardScores[board];
+        return raw !== undefined && (!Array.isArray(raw) || raw.length !== entries.size);
+      }))) {
+    throw new Error('O arquivo contém dados por banca inválidos.');
+  }
+  for (const [key, totals] of scores) {
+    for (const field of ['correct','wrong','uncertain']) {
+      const sum = [...boardScores.values()].reduce((n, map) => n + (map.get(key)?.[field] ?? 0), 0);
+      if (sum > totals[field]) throw new Error('O arquivo contém totais por banca inconsistentes.');
+    }
+  }
+  if ([...boardScores.values()].some(map => [...map.keys()].some(key => !scores.has(key)))) {
+    throw new Error('O arquivo contém temas de desempenho inválidos.');
+  }
+
   const reviewSchedule = readReviewSchedule(saved.reviewSchedule);
   const reasons = readErrorReasons(saved.errorReasons);
   if ([['reviewSchedule', reviewSchedule], ['errorReasons', reasons]].some(([key, map]) =>
@@ -164,6 +209,7 @@ function validateBackup(backup) {
 
   return serializeProgress({
     scores,
+    boardScores,
     reviewSchedule,
     errorReasons: reasons,
     ...Object.fromEntries(questionLists.map((key) => [key, readQuestionIds(saved[key])])),
@@ -219,8 +265,8 @@ function updateProgress(change) {
   });
 }
 
-export function recordPerformance({ id, discipline, topic = '', subtopic = '', reviewAnchor }, isCorrect, inDoubt = false, schedule = false) {
-  return updateProgress(({ scores, answered, errors, doubts, reviewSchedule }) => {
+export function recordPerformance({ id, discipline, topic = '', subtopic = '', reviewAnchor, board }, isCorrect, inDoubt = false, schedule = false) {
+  return updateProgress(({ scores, boardScores, answered, errors, doubts, reviewSchedule }) => {
     if (schedule) {
       const anchor = reviewAnchor ?? id;
       reviewSchedule.set(anchor, nextReview(reviewSchedule.get(anchor), isCorrect && !inDoubt));
@@ -239,6 +285,13 @@ export function recordPerformance({ id, discipline, topic = '', subtopic = '', r
     if (isCorrect) errors.delete(id);
     else errors.add(id);
     scores.set(key, stats);
+    const separate = boardScores.get(board ?? (id.startsWith('LEX-') ? 'Lex' : 'FAFIPA'));
+    if (separate) {
+      const entry = separate.get(key) ?? { correct: 0, wrong: 0, uncertain: 0 };
+      entry[isCorrect ? 'correct' : 'wrong'] += 1;
+      if (isCorrect && inDoubt) entry.uncertain += 1;
+      separate.set(key, entry);
+    }
     answered.add(id);
   });
 }
@@ -275,7 +328,10 @@ export function reactivateQuestions(ids) {
 
 export function resetProfileProgress({ score, answered, review }) {
   return updateProgress((progress) => {
-    if (score) progress.scores.clear();
+    if (score) {
+      progress.scores.clear();
+      for (const entries of progress.boardScores.values()) entries.clear();
+    }
     if (answered) progress.answered.clear();
     if (review) {
       progress.errors.clear();

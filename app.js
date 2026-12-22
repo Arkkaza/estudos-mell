@@ -1,5 +1,5 @@
 import {supplement} from './complemento.js?v=1';
-import {positions,inProgram} from './cargos.js?v=1';
+import {positions,inProgram} from './cargos.js?v=2';
 import {prioritize,leafKey} from './map-review.js?v=1';
 import {
   availableCount,
@@ -11,9 +11,9 @@ import {
   prepareRound,
   summarize,
 } from './game.js?v=10';
-import { exams, pgmEssentialExam, planExam } from './exams.js?v=16';
-import { setProfileControlsLocked } from './performance.js?v=13';
-import { onProfileProgressChange, profileState, reactivateQuestions, recordPerformance, resetProfileProgress, setErrorReason, setReviewMark, toggleReadequationMark } from './profiles.js?v=12';
+import { exams, pgmEssentialExam, planExam } from './exams.js?v=17';
+import { setProfileControlsLocked } from './performance.js?v=14';
+import { onProfileProgressChange, profileState, scoresForBoard, reactivateQuestions, recordPerformance, resetProfileProgress, setErrorReason, setReviewMark, toggleReadequationMark } from './profiles.js?v=13';
 
 import { accuracy, reviewGroups, reviewSuggestions, selectReviewQuestions } from './study-review.js?v=1';
 
@@ -34,6 +34,8 @@ const examCountdown = byId('exam-countdown');
 const examLimitInput = byId('exam-limit');
 const startExam = byId('start-exam');
 const questionKind = byId('question-kind');
+const questionBoard = byId('question-board');
+const examBoard = byId('exam-board');
 const questionEducation = byId('question-education');
 const questionImportance = byId('question-importance');
 const discipline = byId('discipline');
@@ -140,7 +142,7 @@ let selectedAnswered = [];
 let reactivating = false;
 
 function updateReactivation(pool, state) {
-  const limited = discipline.value || topics.size || questionKind.value ||
+  const limited = discipline.value || topics.size || questionKind.value || questionBoard.value ||
     questionEducation.value || questionImportance.value || reviewFilter.value || reasonFilter.value;
   selectedAnswered = limited ? pool.filter(q => state.answered.has(q.id)) : [];
   const count = selectedAnswered.length;
@@ -193,7 +195,7 @@ function updateScope() {
   const spaced = roundSelection.value === 'spaced';
   candidates = spaced ? dueReviews(reviewPool, state) : (queue || reason ? reviewPool : filterByHistory(reviewPool));
 
-  reviewLevels = reviewGroups(filtered, state);
+  reviewLevels = reviewGroups(filtered, {...state, scores: scoresForBoard(state, questionBoard.value)});
   renderReviewSuggestions();
   byId('review-filter-note').hidden = !(queue || spaced || reason) || !omitAnswered.checked;
   const spacedStatus = byId('spaced-status');
@@ -338,6 +340,7 @@ function updateTopics(preserve = false) {
 
 function updateQuestionFilters() {
   eligibleQuestions = questions.filter((question) =>
+    (!questionBoard.value || question.board === questionBoard.value) &&
     (!questionKind.value || question.kind === questionKind.value) &&
     (!questionEducation.value || question.education === questionEducation.value) &&
     matchesImportance(question, questionImportance.value),
@@ -352,12 +355,12 @@ function selectedExam() {
 }
 
 function examBank(exam) {
-  return exam.job && byId('exam-extra').checked ? questions.concat(supplement) : questions;
+  return exam.job && !examBoard.value && byId('exam-extra').checked ? questions.concat(supplement) : questions;
 }
 
 function planSelectedExam(exam, random) {
   const errors = examOnlyErrors.checked ? profileState().errors : null;
-  const pool = examBank(exam).filter((question) => matchesImportance(question, examImportance.value));
+  const pool = examBank(exam).filter((question) => (!examBoard.value || question.board === examBoard.value) && matchesImportance(question, examImportance.value));
   return planExam(exam, filterByHistory(pool, errors), examOrigin.value, random);
 }
 
@@ -418,6 +421,7 @@ function setQuantity(value) {
   refreshQuantityButtons();
 }
 
+questionBoard.addEventListener('change', updateQuestionFilters);
 questionKind.addEventListener('change', updateQuestionFilters);
 questionEducation.addEventListener('change', updateQuestionFilters);
 questionImportance.addEventListener('change', updateQuestionFilters);
@@ -450,7 +454,7 @@ for (const [search, list, render] of [
   });
 }
 clearFilters.addEventListener('click', () => {
-  questionKind.value = questionEducation.value = questionImportance.value = discipline.value = reviewFilter.value = reasonFilter.value = '';
+  questionBoard.value = questionKind.value = questionEducation.value = questionImportance.value = discipline.value = reviewFilter.value = reasonFilter.value = '';
   roundSelection.value = 'random';
   topics.clear();
   subtopics.clear();
@@ -478,7 +482,8 @@ function renderCoverageNode(label, node) {
 function renderCoverage() {
   const exam = exams[coverageExam.value];
   const { active, answered } = profileState();
-  const pool = examBank(exam).filter(q => exam.accepts(q) && exam.subjects.some(([, ,test]) => test(q)));
+  const source = exam.job && byId('exam-extra').checked ? questions.concat(supplement) : questions;
+  const pool = source.filter(q => exam.accepts(q) && exam.subjects.some(([, ,test]) => test(q)));
   byId('coverage-scope').textContent = `${exam.notice} · ${active.name} · Todas as questões aptas para este edital`;
   byId('coverage-list').replaceChildren(...exam.subjects.map(([name, , matches]) => {
     const tree = coverageTree(pool.filter(matches), answered);
@@ -531,7 +536,7 @@ activity.addEventListener('change', () => {
   examForm.hidden = !activity.value;
   byId('exam-format-field').hidden = activity.value !== 'pgm';
   const exam = selectedExam();
-  byId('exam-extra-field').hidden = !exam?.job;
+  byId('exam-extra-field').hidden = !exam?.job || Boolean(examBoard.value);
   if (exam?.job || activity.dataset.revenue === 'yes') {
     examCountdown.checked = Boolean(exam?.job);
     examCountdown.dispatchEvent(new Event('change'));
@@ -544,6 +549,10 @@ activity.addEventListener('change', () => {
   updateExam();
 });
 byId('exam-extra').addEventListener('change', updateExam);
+examBoard.addEventListener('change', () => {
+  byId('exam-extra-field').hidden = !selectedExam()?.job || Boolean(examBoard.value);
+  updateExam();
+});
 examOrigin.addEventListener('change', updateExam);
 examImportance.addEventListener('change', updateExam);
 examFormat.addEventListener('change', updateExam);
@@ -734,7 +743,7 @@ function renderQuestion() {
   const exam = source.exam?.toLocaleLowerCase('pt-BR') ?? '';
   const details = [source.organization, source.year, source.role]
     .filter((value) => value && !exam.includes(value.toLocaleLowerCase('pt-BR')));
-  const sourceLabel = [source.exam, ...new Set(details)].filter(Boolean).join(' · ');
+  const sourceLabel = [question.board || (question.id.startsWith('LEX-') ? 'Lex' : ''), source.exam, ...new Set(details)].filter(Boolean).join(' · ');
   const draft = drafts.get(questionIndex);
   const confirmed = answers.get(questionIndex);
   selectedId = confirmed?.selected.id ?? draft?.selectedId ?? '';
@@ -836,6 +845,7 @@ function beginStudyRound(size) {
   const selectedSubtopics = [...subtopics.values()].flatMap((values) => [...values]);
   if (selectedSubtopics.length === 1) scope.add(selectedSubtopics[0]);
   if (selectedSubtopics.length > 1) scope.add(`${selectedSubtopics.length} subtemas`);
+  if (questionBoard.value) scope.add(questionBoard.value);
   if (questionKind.value) scope.add(questionKind.selectedOptions[0].textContent);
   if (questionEducation.value) scope.add(`Nível ${questionEducation.selectedOptions[0].textContent}`);
   if (questionImportance.value) scope.add(questionImportance.selectedOptions[0].textContent);
@@ -864,6 +874,7 @@ function beginExam() {
   }
   const scope = new Set([exam.title, exam.notice]);
   if (exam.format) scope.add(exam.format);
+  if (examBoard.value) scope.add(examBoard.value);
   scope.add(examOrigin.selectedOptions[0].textContent);
   if (examImportance.value) scope.add(examImportance.selectedOptions[0].textContent);
   if (examOnlyErrors.checked) scope.add('Só erradas');
@@ -1173,11 +1184,12 @@ async function loadBank() {
 
     questions = bank.questions.map((question) => ({
       ...question,
+      board: question.board ?? (question.id.startsWith('FGV-') ? 'FGV' : 'FAFIPA'),
       kind: question.kind ?? (/^questões inéditas\b/iu.test(question.source?.exam || '') ? 'unpublished' : 'original'),
     }));
     byId('open-map').disabled = !questions.length;
     const disciplines = filterLabels(questions, 'discipline');
-    activity.disabled = clearFilters.disabled = questionKind.disabled = questionEducation.disabled = questionImportance.disabled =
+    activity.disabled = clearFilters.disabled = questionBoard.disabled = questionKind.disabled = questionEducation.disabled = questionImportance.disabled =
       reviewFilter.disabled = questions.length === 0;
     updateQuestionFilters();
     byId('bank-count').textContent = integer.format(questions.length);
@@ -1213,6 +1225,7 @@ loadBank();
   const alphabetical = (a,b) => collator.compare(names(a).join(' › '), names(b).join(' › '));
   let levels;
   const job = byId('map-job');
+  const board = byId('map-board');
   const size = byId('map-size');
   const start = byId('map-start');
   const selected = new Set();
@@ -1232,7 +1245,7 @@ loadBank();
     byId('map-none').disabled = !selected.size;
     byId('map-all').disabled = !visible.length;
     byId('map-help').textContent = !quizView.hidden ? 'Termine a rodada atual para iniciar outra.' :
-      'O simulado alterna subtemas com maior taxa de erro e subtemas sem respostas. A seleção permanece ao filtrar. Mudar de cargo limpa a seleção.' +
+      'O simulado alterna subtemas com maior taxa de erro e subtemas sem respostas. A seleção permanece ao filtrar. Mudar de cargo ou banca limpa a seleção.' +
       (omitAnswered.checked ? ' Sem Repetição ativo. Questões já respondidas ficam de fora.' : '');
   }
   size.addEventListener('input', () => {
@@ -1248,13 +1261,13 @@ loadBank();
     for (const field of [...filters,level,status,order]) field.selectedIndex = 0;
     loadMap();
   };
-  byId('map-extra').onchange = job.onchange;
+  byId('map-extra').onchange = board.onchange = job.onchange;
   start.onclick = () => {
     if (!size.reportValidity() || !quizView.hidden) return;
     const pool = getPool();
     const list = prioritize(pool,levels,size.valueAsNumber);
     if (!list.length) return syncSize();
-    const scope = new Set(['Mapa de estudos',positions[job.value] || 'Todos os cargos',selected.size + (selected.size === 1 ? ' subtema' : ' subtemas')]);
+    const scope = new Set(['Mapa de estudos',positions[job.value] || 'Todos os cargos', ...(board.value ? [board.value] : []),selected.size + (selected.size === 1 ? ' subtema' : ' subtemas')]);
     dialog.close();
     beginRound(prepareRound(list),scope,{map:true});
   };
@@ -1339,13 +1352,13 @@ loadBank();
     const state = profileState();
     if (profile !== state.active.id) selected.clear();
     profile = state.active.id;
-    byId('map-extra-field').hidden = job.value === 'pgm';
-    const includeExtra = job.value !== 'pgm' && byId('map-extra').checked;
+    byId('map-extra-field').hidden = job.value === 'pgm' || Boolean(board.value);
+    const includeExtra = !board.value && job.value !== 'pgm' && byId('map-extra').checked;
     const source = includeExtra ? questions.concat(supplement) : questions;
-    bank = source.filter(q => inProgram(q,job.value,exams.pgm));
+    bank = source.filter(q => (!board.value || q.board === board.value) && inProgram(q,job.value,exams.pgm));
     const keys = new Set(bank.map(leafKey));
     // Historical scores are recorded by path, with no per-attempt ID.
-    levels = reviewGroups(bank, {...state,scores:new Map([...state.scores].filter(([k]) => (!job.value && includeExtra) || keys.has(k)))});
+    levels = reviewGroups(bank, {...state,scores:new Map([...scoresForBoard(state, board.value)].filter(([k]) => keys.has(k)))});
     for (const [key,leaf] of levels[2]) {
       leaf.path.forEach((_,i) => {
         const row = levels[i].get(JSON.stringify(leaf.path.slice(0,i+1)));
@@ -1353,7 +1366,7 @@ loadBank();
       });
     }
     byId('map-profile').textContent = 'Perfil de ' + state.active.name + ' · ' +
-      (job.value ? 'Assuntos do edital com questões disponíveis. As taxas usam o histórico do subtema em todos os treinos.' : 'Todo o histórico');
+      (job.value ? 'Assuntos do edital com questões disponíveis' : 'Todo o histórico') + (board.value ? ' · ' + board.value : '');
     refresh();
   }
   byId('open-map').addEventListener('click', () => {
@@ -1365,7 +1378,9 @@ loadBank();
   filters.forEach((field,i) => field.addEventListener('change', () => refresh(i)));
   for (const field of [level, status, order]) field.addEventListener('change', render);
   byId('map-clear').addEventListener('click', () => {
+    board.selectedIndex = 0;
+    selected.clear();
     for (const field of [...filters,level,status,order]) field.selectedIndex = 0;
-    refresh();
+    loadMap();
   });
 }

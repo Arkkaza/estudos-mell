@@ -7,7 +7,7 @@
   <meta name="description" content="Questões de concurso, mapa de estudos e simulados por edital.">
   <title>Lex - Questões de Concurso</title>
   <link rel="stylesheet" href="./styles.css?v=23">
-  <script type="module" src="./app.js?v=28"></script>
+  <script type="module" src="./app.js?v=29"></script>
 </head>
 <body>
   <header class="site-header">
@@ -44,6 +44,7 @@
     <p id="map-profile" class="performance-context"></p>
     <div class="performance-filters" role="group" aria-label="Filtros do mapa">
       <div class="form-field"><label for="map-job">Cargo</label><div class="select-wrap"><select id="map-job"><option value="">Todos</option><option value="pgm">Procurador Municipal - PGM</option><option value="analista">Analista Tributário</option><option value="auditor">Auditor Fiscal</option></select></div></div>
+      <div class="form-field"><label for="map-board">Banca</label><div class="select-wrap"><select id="map-board"><option value="">Todas</option><option value="FAFIPA">FAFIPA</option><option value="FGV">FGV</option></select></div></div>
       <div class="form-field"><label for="map-branch">Ramo</label><div class="select-wrap"><select id="map-branch"></select></div></div>
       <div class="form-field"><label for="map-topic">Tema</label><div class="select-wrap"><select id="map-topic"></select></div></div>
       <div class="form-field"><label for="map-sub">Subtema</label><div class="select-wrap"><select id="map-sub"></select></div></div>
@@ -214,6 +215,7 @@
             <p>Estude um ramo inteiro ou marque os temas e subtemas desejados.</p>
           </div>
           <div class="filter-fields">
+            <div class="form-field"><label for="question-board">Banca</label><div class="select-wrap"><select id="question-board" disabled><option value="">Todas</option><option value="FAFIPA">FAFIPA</option><option value="FGV">FGV</option></select></div></div>
             <div class="form-field">
               <label for="question-kind">Origem das questões</label>
               <div class="select-wrap">
@@ -352,6 +354,7 @@
         </section>
         <section class="panel round-panel" aria-labelledby="exam-round-title">
           <h2 id="exam-round-title">Seu simulado</h2>
+          <div class="form-field exam-option"><label for="exam-board">Banca</label><div class="select-wrap"><select id="exam-board"><option value="">Todas</option><option value="FAFIPA">FAFIPA</option><option value="FGV">FGV</option></select></div></div>
           <div class="exam-option" id="exam-extra-field" hidden>
             <label class="session-mode"><input type="checkbox" id="exam-extra" checked> Incluir exercícios complementares</label>
             <p class="performance-context">Questões autorais do Lex para completar as disciplinas com pouca cobertura. A distribuição segue a FGV. O acervo também contém questões de outras bancas e níveis.</p>

@@ -6,26 +6,26 @@ const federal = q => !local.test(label(q) + ' ' + q.stem);
 const finance = q => /^(Direito Financeiro|AFO|Administração Financeira)/.test(q.discipline) &&
   /receitas? (públicas?|correntes?|de capital|orçamentárias?)|classificação da receita|funções econômicas|ingressos públicos/i.test(label(q)) &&
   !/líquida|repartição|emenda|vinculação|final de mandato|responsabilidade fiscal|estágios/i.test(label(q));
-const management = q => q.discipline === 'Administração Pública' && /teorias|planejamento|metas|gestão|organiza|funções administrativas|administração pública$/i.test(q.topic);
+const management = q => (q.discipline === 'Administração Pública' || q.discipline === 'Administração Geral') && /teorias?|planejamento|metas|gestão|organiza|funções administrativas|administração pública|matriz|indicadores|departamentalização|balanced scorecard|ishikawa|avaliação/i.test(label(q)) && !/custo de capital/i.test(q.topic);
 const taxLaw = q => q.discipline === 'Legislação Tributária' || (q.discipline === 'Direito Tributário' &&
-  /contribuição (social )?sobre bens e serviços|imposto seletivo|simples nacional|imposto sobre a renda|imposto sobre produtos industrializados/i.test(label(q)) &&
+  /contribuição (social )?sobre bens e serviços|imposto seletivo|simples nacional|imposto sobre a renda|imposto sobre produtos industrializados|imposto sobre a propriedade territorial rural|contribuição social sobre o lucro líquido|cofins|pis\/pasep|imposto sobre operações/i.test(label(q)) &&
   !/comitê gestor/i.test(label(q)));
 const tax = q => q.discipline === 'Direito Tributário' && !taxLaw(q) && !/execução fiscal|processo judicial|legislação municipal|ação (anulatória|de execução)|embargos|mandado de segurança/i.test(label(q));
 const social = q => q.discipline === 'Direito Previdenciário' &&
-  /seguridade|segurado|carência|regime geral|custeio|filiação|contribuições previdenciárias|dependentes|princípios e objetivos/i.test(label(q)) &&
+  /seguridade|segurado|carência|regime geral|custeio|filiação|contribuições previdenciárias|dependentes|princípios e objetivos|8\.212|salário-de-contribuição|financiamento da seguridade|previdência social|receitas das contribuições/i.test(label(q)) &&
   !/^benefícios|aposentadoria|pensão por morte|auxílio|acidente do trabalho/i.test(label(q));
 const admin = q => (q.discipline === 'Direito Administrativo' &&
   /princípios|poderes|consórcios públicos|órgãos públicos|agente|servidor|organização|indireta|direta|fundaç|empresa|sociedade|autarquia|ato administrativo|atos administrativos|responsabilidade|licita|contrato|controle|improbidade|processo administrativo|serviço público|bens públicos|intervenção|desapropria|tombamento|servidão|terceiro setor|proteção de dados|acesso à informação|14\.133|8\.112|9\.784|8\.429|concess|permissão|delegação|anulação|revogação/i.test(label(q))) ||
   q.discipline === 'Legislação Federal' && /proteção de dados|acesso à informação|13\.709|12\.527/i.test(label(q));
-const data = q => q.discipline === 'Fluência em Dados' || (q.discipline === 'Informática' &&
+const data = q => q.discipline === 'Fluência em Dados' || (q.discipline === 'Tecnologia da Informação' && /dados|python|\bR\b|sql|programação|business intelligence|noSQL|modelo relacional|software|inteligência artificial|big data|nuvem|algoritmo/i.test(label(q))) || (q.discipline === 'Informática' &&
   (q.topic === 'Inteligência Artificial' || /confidencialidade|criptografia|segurança da informação|controle de acesso/i.test(q.subtopic)));
 const basic = auditor => [
   ['Língua Portuguesa',10], ['Língua Inglesa',auditor ? 6 : 8],
   ['Raciocínio Lógico-Matemático e Estatística',auditor ? 6 : 8,q => ['Raciocínio Lógico','Estatística','Matemática'].includes(q.discipline)],
   ['Direito Constitucional',8,q => q.discipline === 'Direito Constitucional' && !/constituição estadual|lei orgânica municipal|tribunal regional eleitoral|justiça militar|justiça do trabalho/i.test(label(q))],
   ['Direito Administrativo',8,admin],
-  ...(auditor ? [['Economia e Finanças Públicas',6,q => finance(q) || q.discipline === 'Economia'],['Administração Geral e Pública',6,management]]
-    : [['Administração Geral e Pública e Finanças Públicas',8,q => management(q) || finance(q)]]),
+  ...(auditor ? [['Economia e Finanças Públicas',6,q => finance(q) || ['Economia','Economia e Finanças'].includes(q.discipline)],['Administração Geral e Pública',6,management]]
+    : [['Administração Geral e Pública e Finanças Públicas',8,q => management(q) || finance(q) || q.discipline === 'Economia e Finanças' && /financiamento|fiscal|resultado primário|receitas|dívida/i.test(label(q))]]),
   ['Fluência em Dados',10,data],
 ];
 const specific = auditor => auditor ? [

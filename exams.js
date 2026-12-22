@@ -1,4 +1,4 @@
-import { revenue } from './cargos.js?v=1';
+import { revenue } from './cargos.js?v=2';
 import { questionKey, shuffled } from './game.js?v=10';
 
 function disciplines(...names) {
@@ -84,8 +84,12 @@ export function planExam(exam, questions, origin = '', random) {
   const eligible = questions.filter((question) => exam.accepts(question) && (!origin || question.kind === origin));
   const subjects = exam.subjects.map(([name, quota, accepts]) => {
     const candidates = eligible.filter(accepts);
+    const ordered = random ? shuffled(candidates, random) : candidates;
+    const preferredBoard = exam.job ? 'FGV' : 'FAFIPA';
+    const priority = q => q.board === preferredBoard ? 0 : q.id.startsWith('LEX-') ? 2 : 1;
+    ordered.sort((a,b) => priority(a)-priority(b));
     const groups = new Map();
-    for (const question of random ? shuffled(candidates, random) : candidates) {
+    for (const question of ordered) {
       const key = questionKey(question);
       if (!groups.has(key)) groups.set(key, question);
     }
